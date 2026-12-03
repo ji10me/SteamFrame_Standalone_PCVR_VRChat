@@ -74,7 +74,8 @@ void extractResource(unsigned id,const fs::path& path){
  try{fs::rename(temporary,path);}catch(...){fs::remove(temporary);if(!fs::exists(path)||fs::file_size(path)!=size||bytes(path)!=std::string(ptr,size))throw;}
 }
 fs::path sshTool(const wchar_t* name){auto dir=localData()/L"openssh-10.4.0.0p1";extractResource(201,dir/L"ssh.exe");extractResource(202,dir/L"ssh-keygen.exe");extractResource(203,dir/L"libcrypto.dll");extractResource(204,dir/L"LICENSE.txt");extractResource(205,dir/L"NOTICE.txt");return dir/name;}
-void showLicenseAndSource(HWND owner){auto folder=localData()/(L"licenses-and-source-"+wide(FRAME_PACKAGE_ID));extractResource(102,folder/L"LICENSE.txt");extractResource(103,folder/L"THIRD_PARTY.txt");extractResource(204,folder/L"OpenSSH-LICENSE.txt");extractResource(205,folder/L"OpenSSH-NOTICE.txt");extractResource(101,folder/L"frame-payload-with-sources.zip");ShellExecuteW(owner,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
+void showLicenseAndProvenance(HWND owner){auto folder=localData()/(L"licenses-and-provenance-"+wide(FRAME_PACKAGE_ID));extractResource(102,folder/L"LICENSE.txt");extractResource(103,folder/L"THIRD_PARTY.txt");extractResource(204,folder/L"OpenSSH-LICENSE.txt");extractResource(205,folder/L"OpenSSH-NOTICE.txt");extractResource(101,folder/L"frame-payload.zip");ShellExecuteW(owner,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+ log(L"ライセンスと来歴の資料のフォルダーを開きました。同梱バイナリのビルド記録はframe-payload.zip内のpayload/BUILD.json、対応ソースは同じリリースのSteamFrame-PCVR-VRChat-source.tarです（確認方法: リリースの説明）。 / Opened the licenses and provenance folder. The build record of the bundled binaries is payload/BUILD.json in frame-payload.zip; the matching source is SteamFrame-PCVR-VRChat-source.tar in the same release (how to check: the release notes).");}
 std::vector<std::wstring> sshArgs(const fs::path& data,const std::wstring& host){return {L"-F",L"NUL",L"-i",(data/L"pairing_rsa").wstring(),L"-o",L"IdentitiesOnly=yes",L"-o",L"BatchMode=yes",L"-o",L"StrictHostKeyChecking=accept-new",L"-o",L"UserKnownHostsFile="+(data/L"known_hosts").wstring(),L"-o",L"ConnectTimeout=8",L"-o",L"ServerAliveInterval=15",L"-o",L"ServerAliveCountMax=4",L"-T",L"steamos@"+host};}
 bool jsonActive(const std::string& value){return std::regex_search(value,std::regex("\\\"active\\\"\\s*:\\s*true"));}
 int adminConsole(const fs::path& ssh,std::vector<std::wstring> args,bool enable){
@@ -162,7 +163,7 @@ LRESULT CALLBACK procedure(HWND w,UINT message,WPARAM a,LPARAM b){
   termsBox=control(L"BUTTON",L"MITライセンス・無保証の説明を確認しました",BS_AUTOCHECKBOX|WS_TABSTOP,24,178,610,28,11);
   installButton=control(L"BUTTON",L"インストール",BS_DEFPUSHBUTTON|WS_TABSTOP,24,218,195,40,12);
   removeButton=control(L"BUTTON",L"アンインストール",WS_TABSTOP,235,218,195,40,13);
-  control(L"BUTTON",L"利用許諾・ソース",WS_TABSTOP,446,218,184,40,14);
+  control(L"BUTTON",L"利用許諾・来歴",WS_TABSTOP,446,218,184,40,14);
   swapBox=control(L"BUTTON",L"8GiB補助スワップも有効化（Frame再起動まで・管理者認証）",BS_AUTOCHECKBOX|WS_TABSTOP,24,265,610,28,17);
   SendMessageW(swapBox,BM_SETCHECK,BST_CHECKED,0);
   control(L"STATIC",L"Android版がある場合は、削除の確認後にPCVR版を導入します。",0,24,302,610,32,16);
@@ -170,7 +171,7 @@ LRESULT CALLBACK procedure(HWND w,UINT message,WPARAM a,LPARAM b){
   control(L"STATIC",L"導入後・再起動後の有効化に使えます。",0,269,344,365,28,0);
   logBox=control(L"EDIT",L"インストールを押すと、Frameでペアリングの承認を案内します。\r\n",ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL|WS_VSCROLL,24,385,606,188,15);
   setBusy(false);return 0;}
- case WM_COMMAND:{int id=LOWORD(a);if(id==11){setBusy(false);return 0;}if(id==14){try{showLicenseAndSource(w);}catch(const std::exception& e){log(wide(e.what()));}return 0;}
+ case WM_COMMAND:{int id=LOWORD(a);if(id==11){setBusy(false);return 0;}if(id==14){try{showLicenseAndProvenance(w);}catch(const std::exception& e){log(wide(e.what()));}return 0;}
   if((id==12||id==13||id==18)&&!busy){if(id==12&&SendMessageW(termsBox,BM_GETCHECK,0,0)!=BST_CHECKED)return 0;wchar_t host[512];GetWindowTextW(hostBox,host,512);
    SetWindowTextW(instructionBox,L"Frameで「新しいホストをペアリング」を開き、\r\nSteamFrame_Standalone_PCVR_VRChatを承認してください。");
    bool includeSwap=SendMessageW(swapBox,BM_GETCHECK,0,0)==BST_CHECKED;setBusy(true);std::thread(work,std::wstring(host),id==13?Action::Uninstall:id==18?Action::Swap:Action::Install,includeSwap).detach();return 0;}break;}

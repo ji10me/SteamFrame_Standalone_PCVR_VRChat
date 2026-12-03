@@ -10,7 +10,7 @@ import zipfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from installer import frame_setup as setup
 from installer import launch
-from installer.build_windows import allocated_elf_sections,bootstrap,zip_bytes,hash_bytes
+from installer.build_windows import bootstrap,zip_bytes,hash_bytes
 
 class RollbackTests(unittest.TestCase):
  def setUp(self):
@@ -144,7 +144,7 @@ class ActivationTests(unittest.TestCase):
    def prefix(release,runtime,p):path=root/'p';path.mkdir();return path
    def proton(release,p):
     d=release/'proton/files/lib/wine/dxvk/x86_64-windows';d.mkdir(parents=True)
-    for n in setup.DFR_HASHES:(d/n).write_text('own code')
+    for n in setup.DFR_FILES:(d/n).write_text('own code')
     mf=release/'proton/files/lib/wine/x86_64-windows';mf.mkdir();(mf/'mf.dll').write_text('own MF code')
     v=release/'video';v.mkdir();(v/'libgstvideo4linux2.so').write_text('own plugin')
     return release/'proton'
@@ -161,39 +161,46 @@ class ActivationTests(unittest.TestCase):
    self.assertTrue((root/'p').is_dir());self.assertFalse(list(old.iterdir()))
 
 class PrefixTests(unittest.TestCase):
- def test_dfr_prefix_selection_skips_older_valid_runtime_and_checks_dlls(self):
-  with tempfile.TemporaryDirectory() as temporary:
-   home=Path(temporary);base=home/'.local/share/frame-pcvr';proton=base/'proton/dfr';dlls=proton/'files/lib/wine/dxvk/x86_64-windows';dlls.mkdir(parents=True)
-   expected={}
-   for n in setup.DFR_HASHES:(dlls/n).write_text('accepted '+n);expected[n]=setup.sha(dlls/n)
-   for name in ['a-old','z-dfr']:
-    candidate=base/'candidates'/name;(candidate/'usr/bin').mkdir(parents=True)
-    for n in setup.RUNTIME:(candidate/'usr/bin'/n).write_text('runtime '+n)
-    record={'state':'smoke-passed','commit':setup.FEX_COMMIT,'standard_unchanged':True,'runtime_hashes':{n:setup.sha(candidate/'usr/bin'/n) for n in setup.RUNTIME},'standard_hashes':{}}
-    if name=='z-dfr':record['private_proton']={'path':str(proton),'private_hashes':{'files/lib/wine/dxvk/x86_64-windows/'+n:h for n,h in expected.items()}}
-    (candidate/'integration.json').write_text(json.dumps(record))
-   with patch.object(setup,'DFR_HASHES',expected):
-    self.assertEqual(setup.audited_local_candidate(home).name,'a-old')
-    self.assertEqual(setup.audited_local_candidate(home,require_dfr=True).name,'z-dfr')
-    (dlls/'dxgi.dll').write_text('changed')
-    self.assertIsNone(setup.audited_local_candidate(home,require_dfr=True))
  def test_private_proton_links_rebase_but_personal_links_remain(self):
   with tempfile.TemporaryDirectory() as temporary:
    root=Path(temporary);prefix=root/'prefix';system=prefix/'pfx/drive_c/windows/system32';system.mkdir(parents=True)
    old=root/'stock';proton=root/'own';relative=Path('files/lib/wine/dxvk/x86_64-windows')
    (old/relative).mkdir(parents=True);(proton/relative).mkdir(parents=True)
-   for n in setup.DFR_HASHES:(old/relative/n).write_text('stock');(proton/relative/n).write_text('DFR');(system/n).symlink_to(old/relative/n)
+   for n in setup.DFR_FILES:(old/relative/n).write_text('stock');(proton/relative/n).write_text('DFR');(system/n).symlink_to(old/relative/n)
    (old/'builtin').write_text('same');(proton/'builtin').write_text('same');(system/'builtin').symlink_to(old/'builtin')
    mf=Path('files/lib/wine/x86_64-windows/mf.dll')
    for parent,text in [(old,'stock MF'),(proton,'patched MF')]:
     (parent/mf).parent.mkdir(parents=True);(parent/mf).write_text(text)
    (system/'mf.dll').symlink_to(old/mf)
    (system/'personal').symlink_to(root/'personal-settings');(system/'relative').symlink_to('../other')
-   with patch.object(setup,'audited_local_candidate',return_value=None):setup.rebase_prefix_links(prefix,proton,{'proton':old,'home':root})
+   setup.rebase_prefix_links(prefix,proton,{'proton':old,'home':root})
    self.assertEqual((system/'builtin').resolve(),(proton/'builtin').resolve());self.assertEqual((system/'personal').readlink(),root/'personal-settings')
    self.assertEqual((system/'relative').readlink(),Path('../other'))
    self.assertEqual((system/'mf.dll').resolve(),(proton/mf).resolve());self.assertEqual((old/mf).read_text(),'stock MF')
-   for n in setup.DFR_HASHES:self.assertFalse((system/n).is_symlink());self.assertEqual((system/n).read_text(),'DFR');self.assertEqual((old/relative/n).read_text(),'stock')
+   for n in setup.DFR_FILES:self.assertFalse((system/n).is_symlink());self.assertEqual((system/n).read_text(),'DFR');self.assertEqual((old/relative/n).read_text(),'stock')
+ def prepare_prefix(self,own_prefix):
+  import subprocess
+  from contextlib import ExitStack
+  with tempfile.TemporaryDirectory() as temporary,ExitStack() as stack:
+   home=Path(temporary);base=home/'.local/share/frame-pcvr-easy';source=home/'.local/share/Steam/steamapps/compatdata/438100'
+   if own_prefix:(source/'pfx').mkdir(parents=True);(source/'pfx/user.reg').write_text('recipient-private-data')
+   # The author's development layout (frame-pcvr/...) must never be reused for a recipient.
+   dev=home/'.local/share/frame-pcvr/c/old';(dev/'pfx').mkdir(parents=True);(dev/'pfx/user.reg').write_text('author-private-data')
+   candidate=home/'.local/share/frame-pcvr/candidates/a';candidate.mkdir(parents=True)
+   (candidate/'integration.json').write_text(json.dumps({'state':'smoke-passed','compat_data':str(dev)}))
+   release=base/'releases/a';(release/'work').mkdir(parents=True);runtime=release/'runtime';(runtime/'usr/share/fex-emu').mkdir(parents=True)
+   (runtime/'ConfigTemplate.json').write_text('{"Config":{"Tool":"@FEX_COMPAT_TOOL@"}}');(runtime/'usr/share/fex-emu/ThunksDB.json').write_text('{}')
+   (runtime/'emulator.json').write_text(json.dumps({'emulator_v0':{'environment':{},'container_environment':{}}}))
+   stack.enter_context(patch.object(setup,'run',lambda command,folder,label,env=None,timeout=0:subprocess.run(list(map(str,command)),check=True)))
+   prefix=setup.prepare_prefix(release,runtime,{'home':home,'base':base,'prefix':source})
+   return (prefix.relative_to(base),{str(p.relative_to(prefix)):p.read_text() for p in prefix.rglob('user.reg')},
+           (prefix/'pfx/drive_c/users/steamuser/AppData/Roaming/EasyAntiCheat').is_dir(),(prefix/'fex-emu/Config.json').is_file())
+ def test_recipient_prefix_is_copied_and_the_authors_development_tree_is_never_used(self):
+  where,registries,eac,config=self.prepare_prefix(True)
+  self.assertEqual(where,Path('p'));self.assertEqual(registries,{'pfx/user.reg':'recipient-private-data'});self.assertTrue(eac);self.assertTrue(config)
+ def test_without_own_prefix_proton_initializes_an_empty_one(self):
+  where,registries,eac,config=self.prepare_prefix(False)
+  self.assertEqual(registries,{});self.assertTrue(eac);self.assertTrue(config)
 
 
 class AffinityTests(unittest.TestCase):

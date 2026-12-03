@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-"""Offline checks of the actual installer resources, manifest and distribution."""
+"""Offline checks of the actual installer resources, manifest, build record and distribution."""
 import argparse
 import hashlib
 import io
 import json
 from pathlib import Path
 import struct
-import tarfile
 import tempfile
 import zipfile
 if __package__:
+    from .build_windows import check_build_record
     from .frame_setup import verify_kit
-    from .sanitize_assets import pe_sections
-    from .compact_sources import verify_wine
     from .prebuilt_fex import inspect as inspect_fex
 else:
+    from build_windows import check_build_record
     from frame_setup import verify_kit
-    from sanitize_assets import pe_sections
-    from compact_sources import verify_wine
     from prebuilt_fex import inspect as inspect_fex
 
 
 def sha(data):return hashlib.sha256(data).hexdigest()
+
+def pe_sections(data):
+    pe=struct.unpack_from('<I',data,60)[0]
+    if data[:2]!=b'MZ' or data[pe:pe+4]!=b'PE\0\0':raise ValueError('Expected PE')
+    count=struct.unpack_from('<H',data,pe+6)[0];start=pe+24+struct.unpack_from('<H',data,pe+20)[0];result={}
+    for i in range(count):
+        name,virtual_size,address,raw_size,offset=struct.unpack_from('<8sIIII',data,start+i*40)
+        result[name.rstrip(b'\0').decode()]={'offset':offset,'size':raw_size,'address':address,'virtual_size':virtual_size}
+    return result
 
 def resources(exe):
     pe=struct.unpack_from('<I',exe,60)[0];optional=pe+24
@@ -30,7 +36,7 @@ def resources(exe):
     sections=pe_sections(exe)
     def raw(rva):
         for s in sections.values():
-            if s['address']<=rva<s['address']+max(s['size'],s['type']):return s['offset']+rva-s['address']
+            if s['address']<=rva<s['address']+max(s['size'],s['virtual_size']):return s['offset']+rva-s['address']
         raise ValueError('Unmapped resource RVA')
     rva=struct.unpack_from('<I',exe,optional+112+16)[0];root=raw(rva);result={}
     def walk(offset,path=()):
@@ -71,8 +77,9 @@ def verify(directory,openssh=None):
         z.extractall(tmp);manifest=verify_kit(Path(tmp))
     if rcdata[102]!=z.read('LICENSE.md') or rcdata[103]!=z.read('THIRD_PARTY.md'):
         raise ValueError('License resource mismatch')
-    wine_source=verify_wine(z.read('payload/sources/wine-mf-source.tar.xz'))
-    fex_record,fex_files=inspect_fex(z.read('payload/fex/runtime.tar.xz'))
+    if 'payload/BUILD.json' not in z.namelist():raise ValueError('The build record payload/BUILD.json is missing')
+    record=json.loads(z.read('payload/BUILD.json'));check_build_record(record,manifest['files'])
+    _,fex_files=inspect_fex(z.read('payload/fex/runtime.tar.xz'))
     for name,data in fex_files.items():
         if name.startswith('licenses/') and z.read('licenses/FEX/'+name[len('licenses/'):])!=data:
             raise ValueError('FEX dependency license mismatch')
@@ -96,9 +103,9 @@ def verify(directory,openssh=None):
     if (d/'SteamFrame-PCVR-VRChat-Setup-Windows-alpha.zip').stat().st_size>=20_000_000:
         raise ValueError('Discord ZIP exceeds the conservative 20 MB budget')
     return {'version':manifest['version'],'embedded_files':len(manifest['files']),'payload_matches_exe':True,
-            'checksums_and_sources_verified':True,'component_source_files':len(wine_source['files']),
+            'checksums_verified':True,'build_record_matches_kit':True,'source_commit':record['source_commit'],'binaries':record['files'],
             'distribution_files':3,'under_20_MB':True,'no_personal_runtime_files':True,'native_windows_ui_executed':False,
-            'prebuilt_fex_commit':fex_record['commit'],'fex_compile_required':False,
+            'fex_compile_required':False,
             'exe_bytes':len(exe),'exe_sha256':sha(exe),
             'zip_bytes':(d/'SteamFrame-PCVR-VRChat-Setup-Windows-alpha.zip').stat().st_size,
             'zip_sha256':sha((d/'SteamFrame-PCVR-VRChat-Setup-Windows-alpha.zip').read_bytes())}
