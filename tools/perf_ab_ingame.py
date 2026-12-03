@@ -28,7 +28,7 @@ from record_vr_performance import visible_frames_ready
 VRCHAT_PROCESS = 'VRChat.exe'
 LAUNCH_URL = 'vrchat://launch?ref=sfvr-perf-ab&id='
 REGIONS = ('us', 'use', 'eu', 'jp')
-DEFAULT_REGION = 'eu'
+DEFAULT_REGION = 'jp'
 POWER_SETTING = 'power.turnOffScreensTimeout'
 KEEP_DISPLAYS_ON_S = 86400.0
 CONTROLLER_CPUS = {0, 1}  # the Frame's small cores: VRChat runs on 3-7, so the bench's own work stays off its cores

@@ -86,7 +86,7 @@ Each round runs every build in a rotating order: stop VRChat, swap, launch into 
 | `vrcmark` | VRCMark v3. A person has to start the benchmark in the world; the tool only times the load |
 | `wrld_...` | any other world id |
 
-Every run creates a fresh invite-only instance of your own, `wrld_...:sfvr<token>~private(<your id>)~region(eu)` (`--region us|use|eu|jp`), so nobody else is in it and nobody's avatar loads during a window. There is nothing to configure.
+Every run creates a fresh invite-only instance of your own, `wrld_...:sfvr<token>~private(<your id>)~region(jp)` (`--region us|use|eu|jp`, default `jp`), so nobody else is in it and nobody's avatar loads during a window. There is nothing to configure.
 
 * VRChat is launched with `steam -ifrunning -applaunch 438100 "vrchat://launch?ref=sfvr-perf-ab&id=<location>"`, which keeps VR mode.
 * Your user id is read from an earlier VRChat log (the "post login checks" line). It is never printed or stored; results carry the world id, instance name and region only.
@@ -125,5 +125,4 @@ A change inside `base spread %` is not a difference.
 ## Known limits
 
 * Swapping was verified live with FEX files; DXVK, `mf.dll` and GStreamer swaps are covered by the unit tests only.
-* Private instances in regions other than `eu` were not tried.
 * One headset only: heat and CPU clocks cannot be removed entirely, so compare several rounds.

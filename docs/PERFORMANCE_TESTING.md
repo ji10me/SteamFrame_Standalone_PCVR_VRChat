@@ -86,7 +86,7 @@ SteamVRはvrcompositorとvrserverをCPU 0〜4に置き、VRChatを止めてい�
 | `vrcmark` | VRCMark v3。ワールド内で人が計測を開始します。ツールは読み込みだけを測ります |
 | `wrld_...` | 任意のワールドID |
 
-ランごとに、自分専用の招待制インスタンス `wrld_...:sfvr<乱数>~private(<自分のID>)~region(eu)`(`--region us|use|eu|jp`)を新しく作ります。他の人はいないので、計測中に他人のアバターが読み込まれることはありません。設定する項目はありません。
+ランごとに、自分専用の招待制インスタンス `wrld_...:sfvr<乱数>~private(<自分のID>)~region(jp)`(`--region us|use|eu|jp`、既定は `jp`)を新しく作ります。他の人はいないので、計測中に他人のアバターが読み込まれることはありません。設定する項目はありません。
 
 * 起動は `steam -ifrunning -applaunch 438100 "vrchat://launch?ref=sfvr-perf-ab&id=<場所>"` で、VRモードのまま起動します。
 * ユーザーIDは以前のVRChatのログ("post login checks" の行)から読みます。表示も保存もせず、結果にはワールドID・インスタンス名・リージョンだけが残ります。
@@ -125,5 +125,4 @@ SteamVRはvrcompositorとvrserverをCPU 0〜4に置き、VRChatを止めてい�
 ## 既知の限界
 
 * 差し替えを実機で確認したのはFEXのファイルです。DXVK・`mf.dll`・GStreamerの差し替えはユニットテストだけで確認しています。
-* `eu` 以外のリージョンのプライベートインスタンスは試していません。
 * 実機は1台です。熱とCPUクロックの影響は完全には消せないので、複数ラウンドで比べてください。

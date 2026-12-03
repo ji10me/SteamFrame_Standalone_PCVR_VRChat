@@ -170,7 +170,7 @@ class PureFunctionTests(TempDirTestCase):
         self.assertEqual(ingame.resolve_world('box').world_id, ingame.WORLD_PRESETS['box'].world_id)
         self.assertEqual(ingame.resolve_world(WORLD).world_id, WORLD)
         with self.assertRaises(Refused) as caught:
-            ingame.resolve_world(f'{WORLD}:1~friends({ME})~region(eu)')
+            ingame.resolve_world(f'{WORLD}:1~friends({ME})~region(jp)')
         self.assertNotIn(ME, str(caught.exception))
         self.assertEqual(ingame.redact(f'a {ME} b {STRANGER}'), 'a usr_... b usr_...')
 
@@ -235,7 +235,7 @@ class RunTests(BenchTestCase):
         self.assertEqual(len(set(self.headset.launches)), 4)
         for location in self.headset.launches:
             world_id, name, tags = ingame.parse_location(location)
-            self.assertEqual((world_id, tags['private'], tags['region']), (WORLD, ME, 'eu'))
+            self.assertEqual((world_id, tags['private'], tags['region']), (WORLD, ME, 'jp'))
             self.assertTrue(name.startswith('sfvr'))
         records = self.runs()
         self.assertEqual([(r['round'], r['slot'], r['variant']) for r in records],
@@ -252,7 +252,7 @@ class RunTests(BenchTestCase):
     def test_a_join_that_is_not_our_private_instance_stops_the_bench_with_the_run_marked_invalid(self):
         cases = [('instance-not-private', lambda loc: loc.replace(f'~private({ME})', f'~friends({ME})')),
                  ('instance-not-private', lambda loc: loc + '~canRequestInvite'),
-                 ('wrong-instance', lambda loc: f'{WORLD}:someoneelses~private({STRANGER})~region(eu)')]
+                 ('wrong-instance', lambda loc: f'{WORLD}:someoneelses~private({STRANGER})~region(jp)')]
         for code, join_as in cases:
             with self.subTest(code):
                 self.setUp()
