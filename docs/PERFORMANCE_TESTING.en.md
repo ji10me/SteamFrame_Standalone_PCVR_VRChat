@@ -10,7 +10,7 @@ The tools are `tools/perf_ab*.py` and `tools/fex_microbench.c`. They run on the 
 
 ## Before you start
 
-* SteamVR is running and the headset is unlocked. After a reboot it sits at the PIN lock screen: VRChat still starts there, but the numbers are wrong.
+* SteamVR is running and the headset is unlocked. After a reboot or a wake from sleep it sits at the PIN lock screen: VRChat still starts there, but the numbers are wrong.
 * The headset is worn, or the presence sensor is covered with a cloth. An unworn, uncovered headset goes to standby after a few seconds.
 * VRChat is closed. You have started VRChat once on the headset and logged in: the bench reads your user id from VRChat's log to create private instances.
 
@@ -98,7 +98,7 @@ Every run creates a fresh invite-only instance of your own, `wrld_...:sfvr<token
 | Trap | What the tool does |
 |---|---|
 | Desktop mode (`Could not initialize OpenVR`; vrserver, vrcompositor or gamescope-wl gone or restarted) | the bench aborts. Later launches stay in desktop mode and a reboot may be needed |
-| Lock screen (PIN after a reboot) | VRChat starts and `scene_app_is_vrchat` is true, but `client_interval_ms` is about 48 ms (normally 10-15 ms). The bench asks Steam `IsLockScreenActive()` and aborts; a window whose median client interval is above 40 ms is invalid |
+| Lock screen (PIN after a reboot or a wake from sleep) | VRChat starts and `scene_app_is_vrchat` is true, but `client_interval_ms` is about 48 ms (normally 10-15 ms). The bench asks Steam `IsLockScreenActive()` (checked on the headset: true at the PIN screen, false after unlocking) and aborts; a window whose median client interval is above 40 ms is invalid |
 | Presence sensor (IR) | the headset counts as worn only with `hmd_activity` 1, a valid pose and tracking OK (a covered sensor counts as worn). The bench refuses to start otherwise, and a window that is not mostly worn is invalid (`not-worn`). Uncovered, the headset enters standby after about 4.7 s |
 | Heat | cool-down to 70 °C before every run; the order rotates |
 | Others | load timeout (240 s), crash, dashboard open, VRChat not in the scene, counters going backwards, under 5 fps: that run only. Three invalid runs in a row abort |
@@ -124,7 +124,6 @@ A change inside `base spread %` is not a difference.
 
 ## Known limits
 
-* The PIN lock screen signal (`IsLockScreenActive()`) is unverified at the real lock screen (it is false otherwise); the client-interval check is the second line of defence.
 * Swapping was verified live with FEX files; DXVK, `mf.dll` and GStreamer swaps are covered by the unit tests only.
 * Private instances in regions other than `eu` were not tried.
 * One headset only: heat and CPU clocks cannot be removed entirely, so compare several rounds.

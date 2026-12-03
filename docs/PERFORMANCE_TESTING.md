@@ -10,7 +10,7 @@ FEXビルド、DXVK、`mf.dll`、GStreamerプラグイン、またはキット�
 
 ## 始める前に
 
-* SteamVRが動いていて、ヘッドセットのロックが解除されていること。再起動後はPINのロック画面になっていて、その状態でもVRChatは起動しますが、数値は正しくありません。
+* SteamVRが動いていて、ヘッドセットのロックが解除されていること。再起動後やスリープからの復帰後はPINのロック画面になっていて、その状態でもVRChatは起動しますが、数値は正しくありません。
 * ヘッドセットを装着するか、着用検知センサーを布で覆うこと。装着していない・覆っていない状態では数秒でスタンバイに入ります。
 * VRChatを終了していること。ヘッドセットでVRChatを一度起動してログインしてあること(計測用のプライベートインスタンスを作るため、ユーザーIDをVRChatのログから読みます)。
 
@@ -98,7 +98,7 @@ SteamVRはvrcompositorとvrserverをCPU 0〜4に置き、VRChatを止めてい�
 | 罠 | ツールの対処 |
 |---|---|
 | デスクトップモード(`Could not initialize OpenVR`、vrserver・vrcompositor・gamescope-wlの消失や再起動) | 中止します。以後の起動もデスクトップモードのままになり、再起動が必要なことがあります |
-| ロック画面(再起動後のPIN) | VRChatは起動して `scene_app_is_vrchat` もtrueですが、`client_interval_ms` が約48 ms(通常10〜15 ms)になります。Steamの `IsLockScreenActive()` を尋ねて中止します。窓の `client_interval_ms` の中央値が40 msを超えるランも無効です |
+| ロック画面(再起動後やスリープ復帰後のPIN) | VRChatは起動して `scene_app_is_vrchat` もtrueですが、`client_interval_ms` が約48 ms(通常10〜15 ms)になります。Steamの `IsLockScreenActive()` を尋ねて中止します(実機で確認済み: PIN画面でtrue、解除後はfalse)。窓の `client_interval_ms` の中央値が40 msを超えるランも無効です |
 | 着用検知(IR) | `hmd_activity` が1、姿勢が有効、トラッキングが正常のときだけ着用扱い(センサーを覆っていれば着用扱い)。そうでなければ開始を拒否し、窓の大半が着用でなければ無効(`not-worn`)。覆わないと約4.7秒でスタンバイに入ります |
 | 熱 | 毎回70 °C以下まで待ち、順序は回転します |
 | その他 | 読み込みタイムアウト(240 s)、クラッシュ、ダッシュボード表示、VRChatがシーンにいない、カウンターの巻き戻り、5 fps未満: そのランだけ無効。無効が3回続くと中止します |
@@ -124,7 +124,6 @@ SteamVRはvrcompositorとvrserverをCPU 0〜4に置き、VRChatを止めてい�
 
 ## 既知の限界
 
-* PINロック画面の検出(`IsLockScreenActive()`)は実機の本物のロック画面では未検証です(それ以外では false)。`client_interval_ms` の確認が第二の防御です。
 * 差し替えを実機で確認したのはFEXのファイルです。DXVK・`mf.dll`・GStreamerの差し替えはユニットテストだけで確認しています。
 * `eu` 以外のリージョンのプライベートインスタンスは試していません。
 * 実機は1台です。熱とCPUクロックの影響は完全には消せないので、複数ラウンドで比べてください。
