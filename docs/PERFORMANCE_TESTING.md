@@ -6,7 +6,7 @@ FEXビルド、DXVK、`mf.dll`、GStreamerプラグイン、またはキット�
 導入済みのリリースが基準(`baseline`)です。候補は計測の間だけリリースへ差し替えられ、終了時に元へバイト単位で戻ります。
 計測はビルドを交互に(ラウンドごとに順序を回転して)繰り返し、温度が下がるのを待ち、結果はPRへ貼れる表にまとめます。
 
-道具は `tools/perf_ab*.py` と `tools/fex_microbench.c` です。実機(`ssh frame`、Python 3.9以上)で動かします。
+道具は `tools/perf_ab*.py` と `tools/fex_microbench.c` です。実機で、`steamos` としてSSHで動かします(Python 3.9以上)。
 
 ## 始める前に
 
@@ -18,8 +18,9 @@ FEXビルド、DXVK、`mf.dll`、GStreamerプラグイン、またはキット�
 
 ```sh
 # PCから: tools/ をヘッドセットへ置く(__pycache__ は除く)
-ssh frame 'mkdir -p ~/sfvr-perf-bench/tools'
-tar -C tools --exclude=__pycache__ -cf - . | ssh frame 'tar -C ~/sfvr-perf-bench/tools -xf -'
+FRAME=steamos@<Frameのホスト名またはIP>
+ssh "$FRAME" 'mkdir -p ~/sfvr-perf-bench/tools'
+tar -C tools --exclude=__pycache__ -cf - . | ssh "$FRAME" 'tar -C ~/sfvr-perf-bench/tools -xf -'
 
 # ヘッドセット上で
 cd ~/sfvr-perf-bench/tools

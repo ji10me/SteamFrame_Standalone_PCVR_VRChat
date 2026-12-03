@@ -6,7 +6,7 @@ Japanese version: [PERFORMANCE_TESTING.md](PERFORMANCE_TESTING.md)
 The installed release is the baseline. A candidate is put into it for the length of a run and the original comes back afterwards, byte for byte.
 Runs alternate between the builds (the order rotates every round), wait for the headset to cool down, and end in tables you can paste into a pull request.
 
-The tools are `tools/perf_ab*.py` and `tools/fex_microbench.c`. They run on the headset (`ssh frame`, Python 3.9 or newer).
+The tools are `tools/perf_ab*.py` and `tools/fex_microbench.c`. They run on the headset, over SSH as `steamos` (Python 3.9 or newer).
 
 ## Before you start
 
@@ -18,8 +18,9 @@ The tools are `tools/perf_ab*.py` and `tools/fex_microbench.c`. They run on the 
 
 ```sh
 # From the PC: put tools/ on the headset (without __pycache__)
-ssh frame 'mkdir -p ~/sfvr-perf-bench/tools'
-tar -C tools --exclude=__pycache__ -cf - . | ssh frame 'tar -C ~/sfvr-perf-bench/tools -xf -'
+FRAME=steamos@<Frame host name or IP>
+ssh "$FRAME" 'mkdir -p ~/sfvr-perf-bench/tools'
+tar -C tools --exclude=__pycache__ -cf - . | ssh "$FRAME" 'tar -C ~/sfvr-perf-bench/tools -xf -'
 
 # On the headset
 cd ~/sfvr-perf-bench/tools
