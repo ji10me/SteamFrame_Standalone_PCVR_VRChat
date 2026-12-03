@@ -34,8 +34,11 @@ def sha(path):
         for block in iter(lambda: f.read(1024*1024), b''): h.update(block)
     return h.hexdigest()
 
-def emit(stage, message):
-    print(json.dumps({'stage': stage, 'message': message}, ensure_ascii=False), flush=True)
+# One JSON event per line. message: the Japanese text shown in the app. message_en: the same in English, for logs (CI, Linux guide).
+def emit(stage, message, message_en=None):
+    event = {'stage': stage, 'message': message}
+    if message_en: event['message_en'] = message_en
+    print(json.dumps(event, ensure_ascii=False), flush=True)
 
 def atomic(path, value):
     path = Path(path)
@@ -290,7 +293,7 @@ def prepare_runtime(release, p):
     for n in ('usr/lib','usr/share'):copy_tree(standard/n,runtime/n,work,'copy-'+n.replace('/','-'))
     if __package__:from . import prebuilt_fex
     else:import prebuilt_fex
-    emit('prebuilt-fex','同梱のビルド済みFEXを検査・展開します。FEX本体のコンパイルは不要です。')
+    emit('prebuilt-fex','同梱のビルド済みFEXを検査・展開します。FEX本体のコンパイルは不要です。','Verifying and unpacking the bundled prebuilt FEX. FEX does not need to be compiled.')
     stage=prebuilt_fex.unpack(KIT/'payload/fex/runtime.tar.xz',release/'prebuilt-fex')
     run([stage/'usr/bin/FEXGetConfig','--version'],work,'prebuilt-fex-version',timeout=30)
     (runtime/'usr/bin').mkdir()
@@ -456,7 +459,7 @@ def install(accept=False, uninstall_android=False):
         check=preflight()
         if not check['ready']:raise RuntimeError('\n'.join(check['errors']))
         for warning in check.get('warnings',[]):emit('warning',warning)
-        emit('prepare','専用の実行環境を作成しています。既存のSteam部品は上書きしません。')
+        emit('prepare','専用の実行環境を作成しています。既存のSteam部品は上書きしません。','Creating the dedicated environment. Existing Steam components are not overwritten.')
         runtime=prepare_runtime(release,p);prefix=prepare_prefix(release,runtime,p);proton=prepare_proton(release,p);prepare_bridge(release)
         rebase_prefix_links(prefix,proton,p)
         for n in ('launch.py','session.py'):shutil.copy2(KIT/n,release/n)
@@ -465,17 +468,17 @@ def install(accept=False, uninstall_android=False):
                 'hashes':{str(f.relative_to(release)):sha(f) for f in [runtime/'emulator.json',runtime/'ConfigTemplate.json',runtime/'FEXCompatTool',*[runtime/'usr/bin'/n for n in RUNTIME],
                           *[proton/'files/lib/wine/dxvk/x86_64-windows'/n for n in DFR_FILES],proton/'files/lib/wine/x86_64-windows/mf.dll',release/'video/libgstvideo4linux2.so',release/'gaze-bridge',release/'openvr-stats']}}
         atomic(release/'runtime.json',config)
-        emit('verify','FEXとVulkanを検査しています。')
+        emit('verify','FEXとVulkanを検査しています。','Checking FEX and Vulkan.')
         env=dict(os.environ,FEX_PORTABLE='1',FEX_ROOTFS='/usr/share/guestos/fex-mesa',FEX_APP_CONFIG_LOCATION=str(prefix/'fex-emu')+'/',FEX_APP_CONFIG=str(prefix/'fex-emu/setup-app.json'),FEX_APP_DATA_LOCATION=str(prefix)+'/',FEX_SERVERSOCKETPATH='frame-easy-probe')
         run([runtime/'usr/bin/FEX','/usr/bin/true'],release/'work','fex-smoke',env,timeout=30)
         probe_vulkan(release,runtime,prefix)
         import_local_calibration(p)
         if game_active():raise RuntimeError('導入中にVRChatが起動されました。起動設定は変更しません。')
-        emit('activate','VRChat専用の起動設定を保存しています。')
+        emit('activate','VRChat専用の起動設定を保存しています。','Saving the launch settings dedicated to VRChat.')
         journal['phase']='activating';atomic(root/'installation.json',journal)
         set_options_checked(old,journal['new_options']);changed=True
         journal['phase']='installed';atomic(root/'installation.json',journal)
-        emit('installed','インストールが完了しました。SteamでProton Experimental・VRモードを選び、VRChatを起動してください。')
+        emit('installed','インストールが完了しました。SteamでProton Experimental・VRモードを選び、VRChatを起動してください。','Installation complete. In Steam, choose Proton Experimental and VR mode, then launch VRChat.')
     except BaseException:
         if changed or options_get()==journal['new_options']:
             set_options_checked(journal['new_options'],old)
@@ -483,7 +486,7 @@ def install(accept=False, uninstall_android=False):
             try:platform_module().restore(p['steam'],journal,lambda:atomic(root/'installation.json',journal),emit,active=game_active)
             except Exception as error:
                 journal['platform_restore_error']=str(error)
-                emit('restore-pending','元の版への復旧が未完了です。アンインストールで再試行できます。')
+                emit('restore-pending','元の版への復旧が未完了です。アンインストールで再試行できます。','Restoring the original version is not finished. Run uninstall to retry.')
         journal['phase']='failed';atomic(root/'installation.json',journal)
         raise
 
@@ -492,7 +495,7 @@ def uninstall(root=None,get=None,put=None,active=None):
     root=Path(root or base())
     if root.is_symlink():raise RuntimeError('導入先がsymlinkです。削除せず停止します。')
     state=root/'installation.json'
-    if not state.exists():emit('uninstalled','このパッケージは導入されていません。');return
+    if not state.exists():emit('uninstalled','このパッケージは導入されていません。','This package is not installed.');return
     if active():raise RuntimeError('VRChatを完全に終了してからアンインストールしてください。')
     j=json.loads(state.read_text());release=Path(j['release'])
     if j.get('format')!='frame-easy-install-v1':raise RuntimeError('未対応の導入記録です。保持して停止します。')
@@ -520,7 +523,7 @@ def uninstall(root=None,get=None,put=None,active=None):
     helper=root/'swap_admin.py'
     if helper.is_file() and not helper.is_symlink() and sha(helper) in (j.get('swap_helper_sha256'),sha(KIT/'swap_setup.py')):helper.unlink()
     state.rename(retained/('installation-'+str(time.time_ns())+'.json'))
-    emit('uninstalled','元の起動設定へ戻しました。ログイン情報・設定を守るため、専用データはFrame内に保管しました。')
+    emit('uninstalled','元の起動設定へ戻しました。ログイン情報・設定を守るため、専用データはFrame内に保管しました。','Restored the original launch settings. To protect your login information and settings, the dedicated data was kept on the Frame.')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
