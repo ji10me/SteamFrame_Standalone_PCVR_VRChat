@@ -150,15 +150,20 @@ class ActivationTests(unittest.TestCase):
     return release/'proton'
    def bridge(release):
     for n in ['gaze-bridge','openvr-stats']:(release/n).write_text('own code')
+   def codecs(release,proton):
+    lib=proton/'files/lib/x86_64-linux-gnu';lib.mkdir(parents=True);(lib/'libavcodec.so.58').write_text('Steam FFmpeg')
+    return [lib/'libavcodec.so.58']
    stack.enter_context(patch.object(setup.platform,'system',return_value='Linux'));stack.enter_context(patch.object(setup.platform,'machine',return_value='aarch64'));stack.enter_context(patch.object(setup.os,'geteuid',return_value=1000))
    replacements={'KIT':kit,'verify_kit':lambda:{},'prepare_dependencies':lambda *a:None,'prepare_existing_game':lambda *a:None,'preflight':lambda:{'ready':True},'paths':lambda:{'home':home,'base':root,'standard':std,'proton':old},
-       'options_get':lambda:current[0],'options_set':put,'prepare_runtime':runtime,'prepare_prefix':prefix,'prepare_proton':proton,'prepare_bridge':bridge,
+       'options_get':lambda:current[0],'options_set':put,'prepare_runtime':runtime,'prepare_prefix':prefix,'prepare_proton':proton,'prepare_codecs':codecs,'prepare_bridge':bridge,
        'rebase_prefix_links':lambda *a:None,'probe_vulkan':lambda *a:None,'run':lambda *a,**kw:None,'game_active':lambda:False}
    for n,v in replacements.items():stack.enter_context(patch.object(setup,n,v))
    with self.assertRaisesRegex(RuntimeError,'simulated disconnect'):setup.install(True)
    self.assertEqual(current[0],'original options');self.assertEqual(len(writes),2)
    self.assertEqual(json.loads((root/'installation.json').read_text())['phase'],'failed')
    self.assertTrue((root/'p').is_dir());self.assertFalse(list(old.iterdir()))
+   hashes=json.loads(next(root.glob('releases/a-*/runtime.json')).read_text())['hashes']
+   self.assertIn('proton/files/lib/x86_64-linux-gnu/libavcodec.so.58',hashes)
 
 class PrefixTests(unittest.TestCase):
  def test_dfr_prefix_selection_skips_older_valid_runtime_and_checks_dlls(self):

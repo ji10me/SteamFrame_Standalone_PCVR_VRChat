@@ -36,6 +36,9 @@
   サービスのインストールやシステムのSSH設定変更はしません。
   公式ZIPのSHA256は`b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957`。
   EXEから専用配置へ展開する`LICENSE.txt`・`NOTICE.txt`が適用され、OpenSSL等の権利表示も保持します。
+- **SteamのFFmpeg（x86_64）**: 配布物には含めません。導入時に受取人のFrameが、x86_64版Steamクライアントのパッケージ`bins_codecs_steamrt64`を
+  ValveのSteam配信元（`client-update.steamstatic.com`）から直接取得します。
+  そこから`libavcodec.so.58`・`libavformat.so.58`・`libavutil.so.56`・`libavfilter.so.7`・`libvpx.so.6`だけを、確認済みSHA256と照合して専用Protonへ置きます。
 
 上記のWine MF修正版を除くProton全体、Steam、SteamVR、SteamLinuxRuntime、OSのドライバー、VRChat、EAC、ゲームPrefix、
 認証情報、個人registry、ログ、アバター・動画データは配布物に含めません。
