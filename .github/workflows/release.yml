@@ -6,7 +6,8 @@ name: release
 # catch a compromised workflow, which only a rebuild of your own does).
 # A run on a tag (a pushed v* tag, or a manual run with the tag chosen under "Use workflow from") creates a DRAFT release whose
 # files carry build-provenance attestations (`gh attestation verify`). Pull requests, branch pushes and manual runs on a branch
-# build and upload artifacts only.
+# build and upload artifacts only. A pull request from a branch of this repository is already built by its push, so only pull
+# requests from forks run here through `pull_request` (the roots check-pins and build skip, and the rest with them).
 # Audit guide: docs/REPRODUCIBLE_BUILDS.en.md
 
 on:
@@ -33,6 +34,7 @@ jobs:
   # The claims that the pins are official: Valve's Proton submodules, official branches and tags, forks that descend from their base
   # and change no submodule.
   check-pins:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,6 +46,7 @@ jobs:
 
   # Each component twice (a, b), on two separate runner VMs of the same image with different build parallelism.
   build:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
