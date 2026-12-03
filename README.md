@@ -40,6 +40,9 @@ Steamの規約・ログイン、VRChatへのログインは本人が操作しま
 Android版VRChatが見つかった場合は、削除の確認が表示されます。必要なデータを保管してから判断してください。
 以前作成したペアリングキーでは、旧名が表示される場合があります。
 
+ダウンロードの確認: ワークフロー（`.github/workflows/release.yml`）がビルドしたリリースのファイルには、GitHubのビルド来歴証明（`gh attestation verify`で確認）が付きます。手順は[監査できるリリースビルド](docs/REPRODUCIBLE_BUILDS.md)を参照してください。
+このページがリンクしているv0.3.7-alphaとそれ以前のリリースは、ワークフローでビルドしたものではなく、来歴証明は付いていません。
+
 詳しい手順、導入できない場合の対処、必要な互換ツールについては [インストール説明書](installer/README.ja.md) を参照してください。
 
 ## 使い方・アンインストール
@@ -84,6 +87,7 @@ Windows実機での初回ペアリングから導入・管理者認証・削除�
 | [動画デコードの修正](docs/HARDWARE_VIDEO_DECODE.md) | Iris向けH.264対応と検証 |
 | [公開DFRリポジトリ](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR関連のソースと日英の説明 |
 | [第三者ライセンス](installer/THIRD_PARTY.md) | 部品の出典・ライセンス・対応ソース |
+| [監査できるリリースビルド](docs/REPRODUCIBLE_BUILDS.md) | 配布バイナリは固定したソースからGitHub Actionsがビルド。信頼する範囲・読むべき差分・確認方法 |
 | [開発記録](docs/VALIDATION.md) | 調査・実機確認の記録 |
 
 本プロジェクトはFEX、Proton/Wine、DXVK、GStreamer、OpenVRなどの成果に支えられています。各開発者と、検証・情報共有に協力いただいた皆さまに感謝します。第三者の著作権・クレジットは保持しています。
