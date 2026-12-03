@@ -84,6 +84,7 @@ If installation fails, retry with the latest installer and [report the problem](
 | [Public DFR repository](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR sources and documentation in English and Japanese |
 | [Third-party notices (Japanese)](installer/THIRD_PARTY.md) | Component sources, licenses, and corresponding source code |
 | [Development history (Japanese)](docs/VALIDATION.md) | Investigation and device-validation records |
+| [Performance A/B testing](docs/PERFORMANCE_TESTING.en.md) | Compare FEX, DXVK and other candidates on a real headset |
 
 This project builds on FEX, Proton/Wine, DXVK, GStreamer, OpenVR, and other projects. Thanks to their developers and everyone who helped with testing and shared findings. Third-party copyright and attribution notices are preserved.
 
