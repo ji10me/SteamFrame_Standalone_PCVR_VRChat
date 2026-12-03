@@ -72,7 +72,7 @@ def main():
  if hash_bytes(a.openssh.read_bytes())!='b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957':raise ValueError('OpenSSH archive does not match the pinned official release')
  if hash_bytes((a.openvr/'openvr.h').read_bytes())!='1e6ed57199896cc1f7c5484e50fa18955e97be15be690beb28d998c877ead7fd':raise ValueError('OpenVR header changed')
  kit={}
- for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_install.js','prebuilt_fex.py']:kit[n]=(ROOT/'installer'/n).read_bytes()
+ for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_codecs.py','steam_install.js','prebuilt_fex.py']:kit[n]=(ROOT/'installer'/n).read_bytes()
  kit['LICENSE']=(ROOT/'LICENSE').read_bytes();kit['LICENSE.md']=(ROOT/'LICENSE.md').read_bytes();kit['LICENSE.en.md']=(ROOT/'LICENSE.en.md').read_bytes();kit['compatibility.json']=(a.assets/'compatibility.json').read_bytes()
  for n in ['dfr/d3d11.dll','dfr/dxgi.dll','sources/gstreamer-frame-source.tar.xz','sources/wine-mf-source.tar.xz']:kit['payload/'+n]=(a.assets/n).read_bytes()
  if __package__:from .prebuilt_fex import inspect as inspect_fex

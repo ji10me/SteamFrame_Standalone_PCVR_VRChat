@@ -206,6 +206,13 @@ def swap_module():
         import swap_setup
     return swap_setup
 
+def codecs_module():
+    if __package__:
+        from . import steam_codecs
+    else:
+        import steam_codecs
+    return steam_codecs
+
 def install_swap_helper(root):
     source=KIT/'swap_setup.py';target=Path(root)/'swap_admin.py'
     if target.exists() or target.is_symlink():
@@ -414,6 +421,9 @@ def prepare_proton(release,p):
     (release/'video').mkdir();shutil.copy2(KIT/'payload/video/libgstvideo4linux2.so',release/'video/libgstvideo4linux2.so')
     return proton
 
+def prepare_codecs(release,proton):
+    return codecs_module().install(proton/'files/lib/x86_64-linux-gnu',release/'work',emit)
+
 def rebase_prefix_links(prefix,proton,p):
     parents=[p['proton']]
     local=audited_local_candidate(p['home'],require_dfr=True)
@@ -509,13 +519,13 @@ def install(accept=False, uninstall_android=False):
         if not check['ready']:raise RuntimeError('\n'.join(check['errors']))
         for warning in check.get('warnings',[]):emit('warning',warning)
         emit('prepare','専用の実行環境を作成しています。既存のSteam部品は上書きしません。')
-        runtime=prepare_runtime(release,p);prefix=prepare_prefix(release,runtime,p);proton=prepare_proton(release,p);prepare_bridge(release)
+        runtime=prepare_runtime(release,p);prefix=prepare_prefix(release,runtime,p);proton=prepare_proton(release,p);codecs=prepare_codecs(release,proton);prepare_bridge(release)
         rebase_prefix_links(prefix,proton,p)
         for n in ('launch.py','session.py'):shutil.copy2(KIT/n,release/n)
         install_swap_helper(root)
         config={'runtime':str(runtime),'prefix':str(prefix),'proton':str(proton),'standard':str(p['standard']),'standard_proton':str(p['proton']),
                 'hashes':{str(f.relative_to(release)):sha(f) for f in [runtime/'emulator.json',runtime/'ConfigTemplate.json',runtime/'FEXCompatTool',*[runtime/'usr/bin'/n for n in RUNTIME],
-                          *[proton/'files/lib/wine/dxvk/x86_64-windows'/n for n in DFR_HASHES],proton/'files/lib/wine/x86_64-windows/mf.dll',release/'video/libgstvideo4linux2.so',release/'gaze-bridge',release/'openvr-stats']}}
+                          *[proton/'files/lib/wine/dxvk/x86_64-windows'/n for n in DFR_HASHES],proton/'files/lib/wine/x86_64-windows/mf.dll',*codecs,release/'video/libgstvideo4linux2.so',release/'gaze-bridge',release/'openvr-stats']}}
         atomic(release/'runtime.json',config)
         emit('verify','FEXとVulkanを検査しています。')
         env=dict(os.environ,FEX_PORTABLE='1',FEX_ROOTFS='/usr/share/guestos/fex-mesa',FEX_APP_CONFIG_LOCATION=str(prefix/'fex-emu')+'/',FEX_APP_CONFIG=str(prefix/'fex-emu/setup-app.json'),FEX_APP_DATA_LOCATION=str(prefix)+'/',FEX_SERVERSOCKETPATH='frame-easy-probe')
