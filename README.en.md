@@ -41,6 +41,7 @@ If the Android version of VRChat is detected, the installer asks before removing
 Previously created pairing keys may still display the old name.
 
 See the [detailed guide (Japanese)](installer/README.ja.md) for troubleshooting and compatibility-tool requirements.
+To install from a Linux PC over SSH instead, see [Setup from a Linux PC](docs/LINUX_INSTALL.en.md) (partly unverified).
 
 ## Usage and uninstallation
 
@@ -80,6 +81,7 @@ If installation fails, retry with the latest installer and [report the problem](
 |---|---|
 | [Design (Japanese)](docs/ARCHITECTURE.md) | Architecture and development approach |
 | [Windows setup (Japanese)](docs/EASY_INSTALLER.md) | Distribution, installation, and removal details |
+| [Setup from a Linux PC](docs/LINUX_INSTALL.en.md) | Installation and removal over SSH |
 | [Hardware video decoding (Japanese)](docs/HARDWARE_VIDEO_DECODE.md) | Iris H.264 fixes and validation |
 | [Public DFR repository](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR sources and documentation in English and Japanese |
 | [Third-party notices (Japanese)](installer/THIRD_PARTY.md) | Component sources, licenses, and corresponding source code |
