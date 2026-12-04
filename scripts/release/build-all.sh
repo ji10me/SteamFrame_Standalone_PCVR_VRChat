@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$OUT" ] && [ -n "$WORK" ] || die "usage: $0 --out DIR --work DIR"
 
-for c in dxvk wine-mf gstreamer fex; do
+for c in fex dxvk wine-mf gstreamer; do  # fex first: off aarch64 it stops at once unless SFVR_FEX_EMULATED=1
   "$REL_DIR/build-$c.sh" --out "$OUT/assets" --work "$WORK/$c"
 done
 "$REL_DIR/package.sh" --assets "$OUT/assets" --out "$OUT" --work "$WORK/package"

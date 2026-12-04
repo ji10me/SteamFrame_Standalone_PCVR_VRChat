@@ -9,9 +9,6 @@ else:
  from release_bundle import files as release_files
  from prebuilt_fex import inspect as inspect_fex
 ROOT=Path(__file__).resolve().parents[1]
-# The only inputs that are not built here: Microsoft's Win32-OpenSSH and Valve's openvr.h. scripts/release/pins.txt pins the same bytes by URL and SHA-256.
-OPENSSH_SHA256='b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957'
-OPENVR_SHA256='1e6ed57199896cc1f7c5484e50fa18955e97be15be690beb28d998c877ead7fd'
 OPENSSH_RESOURCES=((201,'ssh.exe'),(202,'ssh-keygen.exe'),(203,'libcrypto.dll'),(204,'LICENSE.txt'),(205,'NOTICE.txt'))
 MANIFEST_FORMAT='frame-easy-dfr-h264-v2'
 # What CI builds (scripts/release/build-*.sh), laid out like this under --assets and below payload/ in the kit.
@@ -72,10 +69,6 @@ def source_date_epoch(environ=os.environ):
  value=environ.get('SOURCE_DATE_EPOCH','')
  if not re.fullmatch('[0-9]+',value):raise ValueError('SOURCE_DATE_EPOCH must be set (seconds since 1970): it is the PE timestamp of FrameSetup.exe')
  return int(value)
-
-def check_third_party(openssh,header):
- if hash_bytes(openssh)!=OPENSSH_SHA256:raise ValueError('OpenSSH archive does not match the pinned official release')
- if hash_bytes(header)!=OPENVR_SHA256:raise ValueError('OpenVR header changed')
 
 def check_build_record(record,hashes):
  """The CI record must name exactly the binaries of the kit, with the SHA-256 of the bytes that are embedded (hashes: kit name -> SHA-256)."""
@@ -144,8 +137,7 @@ def assemble_kit(assets,openvr,toolchain,build_record,root=ROOT):
 def main():
  p=argparse.ArgumentParser(description=__doc__)
  for name in ['assets','toolchain','openvr','openssh','build-record','output']:p.add_argument('--'+name,type=Path,required=True)
- a=p.parse_args();epoch=source_date_epoch()
- archive_bytes=a.openssh.read_bytes();check_third_party(archive_bytes,(a.openvr/'openvr.h').read_bytes())
+ a=p.parse_args();epoch=source_date_epoch();archive_bytes=a.openssh.read_bytes()
  kit=assemble_kit(a.assets,a.openvr,a.toolchain,a.build_record)
  a.output.mkdir(parents=True,exist_ok=False)
  kit['MANIFEST.json']=(json.dumps(make_manifest(kit),indent=2)+'\n').encode()

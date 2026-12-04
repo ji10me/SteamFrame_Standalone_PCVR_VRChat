@@ -122,7 +122,7 @@ done
 
 ループは、有効なattestationのないファイルで止まり、理由は`gh`が表示します（タグやコミットが違う場合は、そのメッセージに書かれます）。
 キット（`frame-payload.zip`）の`payload/BUILD.json`には、各バイナリのSHA-256、ソース（リポジトリと完全なコミットID）、パッチ、ビルドしたコンテナーを記録しています。
-attestationはSHA-256で検索するため、キットから取り出したバイナリ単体も、同じコマンドで、出どころのリリースのattestationと照合できます。
+キットの中のバイナリは、1つずつにはattestationがありません。`sha256sum`で`payload/BUILD.json`と照合してください。このファイルはリリースの`BUILD.json`とバイト単位で同じで（`unzip -p release/frame-payload.zip payload/BUILD.json | cmp - release/BUILD.json`）、リリースの`BUILD.json`にはattestationがあります（上のコマンド）。
 
 ワークフローはリリースのすべてのファイルをまとめて1つのattestationにするため、1つのファイルのattestationで、ほかのファイルも確認できます。証明を手元に残す場合や、GitHubへのログインやネットワーク接続なしで確認する場合は、ログインした`gh`で一度保存し（`gh attestation download release/BUILD.json -R "$REPO"`が`sha256:<ダイジェスト>.jsonl`を作り、`gh attestation trusted-root >trusted_root.jsonl`がSigstoreの信頼ルートを保存します）、上のコマンドに`--bundle sha256:<ダイジェスト>.jsonl --custom-trusted-root trusted_root.jsonl`を付けて確認します。
 リリースには、このbundleを別のファイルとしては含めません。リリースのファイルは、再ビルドが作るものと同じ集合のままです。

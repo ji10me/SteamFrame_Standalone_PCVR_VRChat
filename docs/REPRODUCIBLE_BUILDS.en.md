@@ -121,7 +121,7 @@ done
 
 The loop stops at the first file without a valid attestation, and `gh` says why (a wrong tag or commit is named in its message).
 The kit (`frame-payload.zip`) contains `payload/BUILD.json`: the SHA-256 of every binary, the sources (repository and full commit ID), the patches and the build container that made it.
-The lookup is by SHA-256, so the same command checks a single binary taken out of the kit against the attestation of the release it came from.
+The binaries inside the kit are not attested one by one: check one with `sha256sum` against `payload/BUILD.json`. That file is the release's `BUILD.json` byte for byte (`unzip -p release/frame-payload.zip payload/BUILD.json | cmp - release/BUILD.json`), and the release's `BUILD.json` is attested (command above).
 
 The workflow attests all files of a release together, so the attestation of one file also covers the others. To keep the proof, or to check without a GitHub login or a network connection, save it once with a logged-in `gh` (`gh attestation download release/BUILD.json -R "$REPO"` writes `sha256:<digest>.jsonl`; `gh attestation trusted-root >trusted_root.jsonl` saves Sigstore's trust root) and add `--bundle sha256:<digest>.jsonl --custom-trusted-root trusted_root.jsonl` to the command above.
 The release does not carry these bundles as files of its own: the files of a release stay exactly the set that a rebuild produces.

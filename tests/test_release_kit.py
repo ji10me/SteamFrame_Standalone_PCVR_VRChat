@@ -215,7 +215,7 @@ class MainTests(KitFixture):
                 z.writestr('OpenSSH-Win64/' + name, ('fixture ' + name).encode())
         self.calls = []
 
-    def run_main(self, output, epoch=str(EPOCH), openssh_sha256=None, openvr_sha256=None):
+    def run_main(self, output, epoch=str(EPOCH)):
         argv = ['build_windows.py', '--assets', str(self.assets), '--toolchain', str(self.toolchain), '--openvr', str(self.openvr),
                 '--openssh', str(self.openssh), '--build-record', str(self.record), '--output', str(output)]
         environment = {k: v for k, v in os.environ.items() if k != 'SOURCE_DATE_EPOCH'}
@@ -230,10 +230,7 @@ class MainTests(KitFixture):
                 Path(command[command.index('/fo') + 1]).write_bytes(b'fixture resources')
 
         with mock.patch.object(sys, 'argv', argv), mock.patch.dict(os.environ, environment, clear=True), \
-                mock.patch.object(bw.subprocess, 'run', fake_run), \
-                mock.patch.object(bw, 'OPENSSH_SHA256', openssh_sha256 or sha(self.openssh.read_bytes())), \
-                mock.patch.object(bw, 'OPENVR_SHA256', openvr_sha256 or sha((self.openvr / 'openvr.h').read_bytes())), \
-                contextlib.redirect_stdout(io.StringIO()):
+                mock.patch.object(bw.subprocess, 'run', fake_run), contextlib.redirect_stdout(io.StringIO()):
             bw.main()
 
     def test_writes_package_resources_and_distribution_for_the_compiler(self):
@@ -266,18 +263,6 @@ class MainTests(KitFixture):
                 self.run_main(out, epoch=value)
             self.assertFalse(out.exists())
         self.assertEqual(self.calls, [])
-
-    def test_unpinned_openssh_archive_is_refused(self):
-        with self.assertRaisesRegex(ValueError, 'OpenSSH'):
-            self.run_main(self.root / 'out', openssh_sha256='0' * 64)
-        self.assertFalse((self.root / 'out').exists())
-
-    def test_changed_openvr_header_is_refused(self):
-        pinned = sha((self.openvr / 'openvr.h').read_bytes())
-        (self.openvr / 'openvr.h').write_bytes(b'// another header\n')
-        with self.assertRaisesRegex(ValueError, 'OpenVR header changed'):
-            self.run_main(self.root / 'out', openvr_sha256=pinned)
-        self.assertFalse((self.root / 'out').exists())
 
     def test_binary_that_is_not_in_the_record_stops_the_build_before_the_compiler(self):
         (self.assets / 'video/libgstvideo4linux2.so').write_bytes(b'other')
@@ -354,7 +339,8 @@ class PreflightTests(unittest.TestCase):
 
 class HygieneTests(unittest.TestCase):
     def test_no_hash_of_a_ci_built_binary_or_commit_is_hard_coded_under_installer(self):
-        allowed = {bw.OPENSSH_SHA256, bw.OPENVR_SHA256}  # the two third-party inputs that are not built here
+        pins = (ROOT / 'scripts/release/pins.txt').read_text()
+        allowed = set(re.findall(r'(?m)^file\s+\S+\s+([0-9a-f]{64})\s', pins))  # downloaded third-party inputs, not built here
         found = {}
         for path in sorted((ROOT / 'installer').rglob('*')):
             if not path.is_file() or path.name == 'compatibility.json' or '__pycache__' in path.parts:
@@ -364,11 +350,6 @@ class HygieneTests(unittest.TestCase):
                 if match not in allowed:
                     found.setdefault(path.relative_to(ROOT).as_posix(), []).append(match)
         self.assertEqual(found, {})
-
-    def test_openssh_and_openvr_pins_are_the_ones_of_the_release_pins(self):
-        pins = (ROOT / 'scripts/release/pins.txt').read_text()
-        for name, digest in (('openssh', bw.OPENSSH_SHA256), ('openvr-header', bw.OPENVR_SHA256)):
-            self.assertRegex(pins, r'(?m)^file\s+%s\s+%s\s' % (name, digest))
 
 
 if __name__ == '__main__':

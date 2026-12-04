@@ -25,8 +25,6 @@ VERSION = 'alpha-dfr-h264-swap-20261111-0.3.7'
 RUNTIME = ('FEX', 'FEXBash', 'FEXGetConfig', 'FEXOfflineCompiler', 'FEXServer', 'FEXServerManager', 'FEXpidof')
 DFR_FILES = ('d3d11.dll', 'dxgi.dll')
 INSTALL_TEMPERATURE_LIMIT = 95
-BUILD_PAUSE_TEMPERATURE = 92
-BUILD_RESUME_TEMPERATURE = 85
 
 def sha(path):
     h = hashlib.sha256()
@@ -114,56 +112,30 @@ def resource_error(temp, mem, free, elapsed, timeout, label, *, startup=False):
             'GiB、空き容量='+format(free/1024**3,'.2f')+'GiB、作業時間='+str(int(elapsed))+'秒。'+advice+
             ' 共有Steam部品と起動設定は上書きしません。')
 
-def run(command, folder, label, env=None, timeout=3600, cool_build=False):
+def run(command, folder, label, env=None, timeout=3600):
     """Keep compiler output on the recipient, bound process group and resources."""
     temp, mem = sensors()
     error = resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True)
     if error:raise RuntimeError(error)
     # This supervises only our own build process group, never Steam or the game.
-    cooling_total=0.0
-    if cool_build and temp>=BUILD_PAUSE_TEMPERATURE:
-        emit('cooling','FEX作成前の温度調整を待っています。85℃以下で開始します。電力モード・クロックは変更しません。')
-        while temp>BUILD_RESUME_TEMPERATURE:
-            if cooling_total>=900:raise RuntimeError('FEXの温度調整が15分以内に完了しません。Frameを通気のよい場所で休ませて再実行してください。')
-            time.sleep(1);cooling_total+=1
-            temp,mem=sensors()
-            error=resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True)
-            if error:raise RuntimeError(error)
-    before_build_cooling=cooling_total
     with (folder/(label+'.log')).open('x') as log:
         child = subprocess.Popen(list(map(str, command)), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                  env=env, start_new_session=True)
-        started = time.monotonic();notice=started+20;paused_at=None
+        started = time.monotonic();notice=started+20
         try:
             while child.poll() is None:
                 temp, mem = sensors()
                 now=time.monotonic()
-                paused_seconds=now-paused_at if paused_at is not None else 0
-                elapsed=now-started-(cooling_total-before_build_cooling+paused_seconds)
-                error=resource_error(temp,mem,shutil.disk_usage(folder).free,max(0,elapsed),timeout,label)
+                error=resource_error(temp,mem,shutil.disk_usage(folder).free,now-started,timeout,label)
                 if error:raise RuntimeError(error)
-                if cool_build:
-                    if paused_at is None and temp>=BUILD_PAUSE_TEMPERATURE:
-                        with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGSTOP)
-                        paused_at=now
-                        emit('cooling','温度'+format(temp,'.1f')+'℃のためFEX作成だけを一時停止しました。85℃以下で自動再開します。')
-                    elif paused_at is not None and temp<=BUILD_RESUME_TEMPERATURE:
-                        with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGCONT)
-                        cooling_total+=now-paused_at;paused_at=None
-                        emit('build-fex','温度'+format(temp,'.1f')+'℃を確認し、FEX作成を再開しました。')
-                    if cooling_total+(now-paused_at if paused_at is not None else 0)>=900:
-                        raise RuntimeError('FEX作成中の温度調整が合計15分に達しました。Frameを通気のよい場所で休ませて再実行してください。')
                 if now>=notice:
-                    message=('温度調整を待っています。' if paused_at is not None else '専用環境の作成を続けています。')
-                    emit('working',message+' 温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
+                    emit('working','専用環境の作成を続けています。 温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
                     notice=now+20
                 time.sleep(.2)
             if child.returncode: raise RuntimeError(label+'に失敗しました。Frame内の導入ログを確認してください。')
         finally:
             if child.poll() is None:
                 with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGTERM)
-                if paused_at is not None:
-                    with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGCONT)
                 try: child.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGKILL)
