@@ -85,6 +85,7 @@ Windows実機での初回ペアリングから導入・管理者認証・削除�
 | [公開DFRリポジトリ](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR関連のソースと日英の説明 |
 | [第三者ライセンス](installer/THIRD_PARTY.md) | 部品の出典・ライセンス・対応ソース |
 | [開発記録](docs/VALIDATION.md) | 調査・実機確認の記録 |
+| [性能A/B試験](docs/PERFORMANCE_TESTING.md) | FEX・DXVKなどの候補を実機で比べる手順 |
 
 本プロジェクトはFEX、Proton/Wine、DXVK、GStreamer、OpenVRなどの成果に支えられています。各開発者と、検証・情報共有に協力いただいた皆さまに感謝します。第三者の著作権・クレジットは保持しています。
 

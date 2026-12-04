@@ -15,5 +15,8 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 対応ソースとコンパイル手順は[再ビルド手順](installer/REBUILD.md)を参照してください。
 FEX上流ソースには、このプロジェクトとは別の貢献規約があります。上流の規約を確認してください。
 
+FEXビルド・DXVK・`mf.dll`・GStreamerプラグインの性能比較は、Frame実機のA/B試験キットで行えます。手順は[性能A/B試験](docs/PERFORMANCE_TESTING.md)を参照してください。
+To compare the performance of a FEX build, DXVK, `mf.dll` or the GStreamer plugin on a real Frame, use the A/B kit: see [Performance A/B testing](docs/PERFORMANCE_TESTING.en.md).
+
 Original project components may be modified, integrated and redistributed under MIT, preserving original-author copyright notices and the full license text. Third-party components retain their own licenses.
 Never commit or redistribute personal prefixes, credentials, private logs, photos or gaze calibration.
