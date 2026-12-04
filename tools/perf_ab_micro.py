@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from perf_ab_common import (PerfAbError, Refused, bilingual, file_sha256, rotation, settled_temperature, utc_now,
+from perf_ab_common import (PerfAbError, ProcessInfo, Refused, bilingual, file_sha256, rotation, settled_temperature, utc_now,
                             vrchat_pids, wait_until_cool, zone_temperatures)
 from perf_ab_release import fexserver_pids, stop_processes
 from perf_ab_summary import ResultWriter
@@ -39,6 +39,7 @@ MAX_OTHER_BUSY_PCT = 10.0  # share of a run during which something else used the
 FEX_CONFIG = {'Config': {'DiskCache': '0', 'X87ReducedPrecision': '1', 'ProfileStats': '0'}}
 FOREIGN_PREFIXES = ('FEX_', 'LD_', 'VK_', 'DXVK_', 'SteamApp', 'SteamGame')  # the ones the installer clears
 SOURCE = Path(__file__).with_name('fex_microbench.c')
+SOCKET_PREFIX = 'sfvr-perf-ab-'  # FEX_SERVERSOCKETPATH of our runs; a FEXServer inherits it from the FEX that started it
 COMPILE_FLAGS = ['-O2', '-static', '-nostdlib', '-ffreestanding', '-fno-builtin', '-fno-pie', '-fno-stack-protector',
                  '-fcf-protection=none', '-fno-asynchronous-unwind-tables', '-Wl,--build-id=none', '-s']
 
@@ -104,9 +105,21 @@ def fex_environment(directory: Path, name: str) -> Dict[str, str]:
     environment = {key: value for key, value in os.environ.items() if not key.startswith(FOREIGN_PREFIXES)}
     environment.update(
         HOME=str(home), XDG_CONFIG_HOME=str(home / 'xdg-config'), XDG_DATA_HOME=str(home / 'xdg-data'),
-        XDG_CACHE_HOME=str(home / 'xdg-cache'), FEX_PORTABLE='1', FEX_SERVERSOCKETPATH=f'sfvr-perf-ab-{name}',
+        XDG_CACHE_HOME=str(home / 'xdg-cache'), FEX_PORTABLE='1', FEX_SERVERSOCKETPATH=SOCKET_PREFIX + name,
         FEX_APP_CONFIG_LOCATION=str(home / 'config') + '/', FEX_APP_DATA_LOCATION=str(home / 'data') + '/')
     return environment
+
+
+def own_fexservers(builds: List[FexBuild], proc_root=Path('/proc')) -> List[int]:
+    """The FEXServers our runs started: next to a measured build and on one of our sockets. The baseline is the
+    release's own FEX, so a game started meanwhile has its FEXServer in the same directory, on its own socket."""
+    own = []
+    for build in builds:
+        for pid in fexserver_pids(build.fex.parent, proc_root):
+            socket = ProcessInfo(pid, Path(proc_root, str(pid))).environment().get(b'FEX_SERVERSOCKETPATH', b'')
+            if socket.startswith(SOCKET_PREFIX.encode()):
+                own.append(pid)
+    return own
 
 
 def other_busy_seconds(cpu: int) -> float:
@@ -158,8 +171,7 @@ class MicroBench:
             self.measure()
         finally:
             self.writer.write_meta(finished=utc_now())
-            pids = [pid for build in self.builds for pid in fexserver_pids(build.fex.parent)]
-            stop_processes(pids, sleep=self.sleep, clock=self.clock)
+            stop_processes(own_fexservers(self.builds), sleep=self.sleep, clock=self.clock)
             shutil.rmtree(self.scratch, ignore_errors=True)
 
     def measure(self) -> None:

@@ -1,6 +1,7 @@
 """Tests for the in-VR bench: a scripted headset (fake clock, process table, openvr-stats and VRChat log) drives
 the real `Bench`, `ResultWriter` and `PowerKeeper`. Nothing sleeps for real."""
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -35,6 +36,20 @@ def healthy_stats(seconds: float) -> dict:
                        'compositor_gpu_ms': 2.5}}
 
 
+def room_frames(press_at: float, during: float = 11.0, length: float = 63.7):
+    """frame_index at `seconds` after the frames became visible, for a benchmark room started at `press_at`."""
+    def frames(seconds: float) -> int:
+        before = min(seconds, press_at)
+        inside = min(max(seconds - press_at, 0.0), length)
+        after = max(seconds - press_at - length, 0.0)
+        return 1 + round(62 * (before + after) + during * inside)
+    return frames
+
+
+def gaze_packet(valid: int, version: int = 1, size: int = 64) -> bytes:
+    return struct.pack('<16I', 0x5A474652, version, size, 7, valid, *([0] * 11))
+
+
 class Headset:
     """A fake clock, process table, openvr-stats and VRChat log. `sleep` plays the events that came due."""
 
@@ -44,6 +59,8 @@ class Headset:
         (self.logs / 'output_log_0.txt').write_text(LOGIN)  # an earlier session
         self.now = 1000.0
         self.pids = {'vrserver': [10], 'vrcompositor': [11], 'gamescope-wl': [12], 'VRChat.exe': []}
+        self.helpers = []  # other processes of VRChat's Steam launch
+        self.helper_cpu = {}  # CPU seconds of processes beside the game, by PID
         self.queue, self.order = [], count()
         self.launches, self.terminations = [], 0
         self.launched_at = None
@@ -101,11 +118,15 @@ class Headset:
         self.edit_stats(stats)
         return stats
 
+    def launch_pids(self) -> list:
+        return self.pids['VRChat.exe'] + self.helpers
+
     def seams(self) -> dict:
         return dict(log_dir=self.logs, stats=self.stats, launch=self.launch, terminate=self.terminate,
                     lock_screen=lambda: self.lock_screen_when(), sensors=lambda: {'temp_c': 61.0, 'gpu_mhz': 800},
-                    cpu_seconds=lambda: 0.5 * max(self.since_launch(), 0),  # half a core, from the launch on
-                    pids=lambda name: list(self.pids[name]), clock=lambda: self.now, sleep=self.sleep)
+                    cpu_seconds=lambda: {GAME_PID: 0.5 * max(self.since_launch(), 0), **self.helper_cpu},  # half a core
+                    pids=lambda name: list(self.pids[name]), launch_pids=self.launch_pids,
+                    clock=lambda: self.now, sleep=self.sleep)
 
 
 class FakeVrCmd:
@@ -145,12 +166,44 @@ class PureFunctionTests(TempDirTestCase):
             ('wrong-process', lambda i, s: s.update(scene_pid=99)),
             ('counter-reset', lambda i, s: s.update(presents=5000) if i == 10 else None),
             ('stalled', lambda i, s: s['timing'].update(frame_index=1)),
-            ('slow-client-interval', lambda i, s: s['timing'].update(client_interval_ms=48.0)),
         ]
         for code, edit in damage:
             with self.subTest(code):
                 self.assertIn(code, self.judge(edit))
         self.assertEqual(self.judge(lambda i, s: s.update(dashboard_visible=True) if i == 3 else None), [])
+
+    def test_uncovered_mode_wants_the_sensor_open_and_calls_a_covered_window_covered(self):
+        uncovered = lambda i, s: s.update(hmd_activity=0)
+        self.assertEqual(self.window_problems(uncovered, uncovered=True), set())
+        self.assertEqual(self.window_problems(lambda i, s: None, uncovered=True), {'covered'})
+        self.assertEqual(self.window_problems(uncovered), {'not-worn'})
+        lost = lambda i, s: s.update(hmd_activity=0, hmd_pose_valid=False)
+        self.assertEqual(self.window_problems(lost, uncovered=True), {'covered'})
+
+    def test_a_heavy_world_is_not_rejected_for_its_frame_time_but_a_room_must_end_inside_the_room(self):
+        slow = lambda i, s: s['timing'].update(client_interval_ms=90.0, frame_index=1 + round(11 * i * 0.5))
+        self.assertEqual(self.window_problems(slow), set())
+        self.assertEqual(self.window_problems(slow, room=True), set())
+        over = lambda i, s: s['timing'].update(frame_index=1 + round(11 * i * 0.5) + (100 if i >= 18 else 0))
+        self.assertEqual(self.window_problems(over, room=True), {'room-ended'})
+
+    def window_problems(self, edit, **mode) -> set:
+        samples = [{'t': i * 0.5, 'phase': 'window', 'stats': healthy_stats(i * 0.5)} for i in range(20)]
+        for index, sample in enumerate(samples):
+            edit(index, sample['stats'])
+        return set(ingame.judge_window(samples, ingame.window_metrics(samples), GAME_PID, **mode))
+
+    def test_the_gaze_flag_comes_from_a_v1_packet_and_its_share_is_reported(self):
+        path = self.root / 'frame-gaze-v1.bin'
+        self.assertIsNone(ingame.read_gaze_valid(path))
+        for packet, expected in ((gaze_packet(1), True), (gaze_packet(0), False), (gaze_packet(1)[:40], None),
+                                 (gaze_packet(1, version=2), None), (gaze_packet(1, size=32), None)):
+            path.write_bytes(packet)
+            self.assertEqual(ingame.read_gaze_valid(path), expected)
+        samples = [{'t': i * 0.5, 'stats': healthy_stats(i * 0.5), 'gaze_valid': valid}
+                   for i, valid in enumerate([True, True, True, False, None])]
+        self.assertEqual(ingame.window_metrics(samples)['gaze_valid_share'], 0.75)
+        self.assertNotIn('gaze_valid_share', ingame.window_metrics(samples[4:]))
 
     def test_private_location_is_invite_only_with_our_id_and_without_nonce_or_invite_requests(self):
         location = ingame.private_location(WORLD, ME, 'jp', 'sfvr123abc')
@@ -193,17 +246,23 @@ class BenchTestCase(TempDirTestCase):
         self.addCleanup(mock.patch.stopall)
         self.journal, self.messages = [], []
         self.headset = Headset(self.root)
-        self.swapper = SimpleNamespace(apply=lambda name: self.journal.append('apply:' + name),
-                                       restore=lambda: self.journal.append('restore') or {'restored': True})
+        self.swapper = SimpleNamespace(apply=lambda name: self.swap('apply:' + name),
+                                       restore=lambda: self.swap('restore') or {'restored': True})
         self.result_dir = self.root / 'result'
         self.state_path = self.root / 'power-state.json'
         self.vrcmd = FakeVrCmd(self.state_path)
 
-    def bench(self, variants=('a', 'b'), rounds=1, power=True, **overrides) -> ingame.Bench:
-        keeper = ingame.PowerKeeper(self.vrcmd, self.state_path, log=self.messages.append) if power else None
+    def swap(self, entry: str) -> None:
+        """Like the real swapper: refuses while anything of VRChat's Steam launch runs."""
+        if self.headset.launch_pids():
+            raise Refused('VRChat is running; stop it before swapping files')
+        self.journal.append(entry)
+
+    def bench(self, variants=('a', 'b'), rounds=1, world=None, **overrides) -> ingame.Bench:
+        keeper = ingame.PowerKeeper(self.vrcmd, self.state_path, log=self.messages.append)
         return ingame.Bench(swapper=self.swapper, writer=ResultWriter(self.result_dir, 'ingame'),
-                            world=ingame.resolve_world(WORLD), variants=list(variants), rounds=rounds, power=keeper,
-                            log=self.messages.append, **dict(self.headset.seams(), **overrides))
+                            world=world or ingame.resolve_world(WORLD), variants=list(variants), rounds=rounds,
+                            power=keeper, log=self.messages.append, **dict(self.headset.seams(), **overrides))
 
     def abort(self, code: str, **options) -> Aborted:
         with self.assertRaises(Aborted) as caught:
@@ -249,6 +308,13 @@ class RunTests(BenchTestCase):
         stored = ''.join(path.read_text() for path in self.result_dir.rglob('*') if path.is_file())
         self.assertNotIn(ME.split('_')[1], stored + '\n'.join(self.messages))
 
+    def test_a_helper_that_exits_during_the_window_does_not_take_its_lifetime_of_cpu_with_it(self):
+        window_start = VISIBLE_AFTER + ingame.WARMUP_S
+        self.headset.helper_cpu = {GAME_PID + 1: 100.0}  # yt-dlp or a wine service, busy since the load
+        self.headset.after_launch(window_start + 10, lambda: self.headset.helper_cpu.clear())
+        self.bench(variants=('a',)).run()
+        self.assertAlmostEqual(self.runs()[0]['metrics']['cpu_ms_per_frame'], 500 / 62, delta=0.3)
+
     def test_a_join_that_is_not_our_private_instance_stops_the_bench_with_the_run_marked_invalid(self):
         cases = [('instance-not-private', lambda loc: loc.replace(f'~private({ME})', f'~friends({ME})')),
                  ('instance-not-private', lambda loc: loc + '~canRequestInvite'),
@@ -292,22 +358,113 @@ class RunTests(BenchTestCase):
         self.assertTrue(self.runs()[0]['problems'][0].startswith('crashed'))
         self.assertEqual(self.journal[-1], 'restore')
 
+    def test_after_vrchat_quits_by_itself_the_bench_waits_for_its_steam_launch_to_end_before_restoring(self):
+        def quit_with_a_helper_left():
+            if len(self.headset.launches) == 2:  # the last run, so the restore follows at once
+                self.headset.pids['VRChat.exe'] = []
+                self.headset.helpers = [GAME_PID + 1]  # seen on the Frame: Steam starts one after the quit
+                self.headset.at(3, lambda: self.headset.helpers.clear())
+
+        self.headset.after_launch(18, quit_with_a_helper_left)
+        self.bench().run()
+        self.assertEqual([r['valid'] for r in self.runs()], [True, False])
+        self.assertTrue(self.runs()[1]['problems'][0].startswith('crashed'))
+        self.assertEqual(self.journal, ['apply:a', 'apply:b', 'restore'])
+
+
+class RoomTests(BenchTestCase):
+    WORLD_WITH_ROOM = ingame.World('vrcmark', WORLD, room='C1')
+
+    def play(self, frames) -> dict:
+        """One run in which VRChat's frame_index follows `frames` (seconds since visible); returns its record."""
+        def edit(stats):
+            if 'timing' in stats:
+                stats['timing']['frame_index'] = frames(self.headset.since_launch() - VISIBLE_AFTER)
+        self.headset.edit_stats = edit
+        self.bench(variants=('a',), world=self.WORLD_WITH_ROOM).run()
+        return self.runs()[0]
+
+    def window_times(self, record) -> list:
+        lines = (self.result_dir / record['samples']).read_text().splitlines()
+        return [sample['t'] for sample in map(json.loads, lines) if sample['phase'] == 'window']
+
+    def test_the_window_is_taken_inside_the_room_and_a_short_dip_before_it_is_not_the_room(self):
+        press_at = 30.0
+        room = room_frames(press_at)
+        record = self.play(lambda s: room(s) - round(42 * min(max(s - 5.0, 0.0), 3.0)))  # 20 fps from 5 to 8 s
+        self.assertTrue(record['valid'], record['problems'])
+        self.assertAlmostEqual(record['metrics']['frames_per_s'], 11, delta=0.3)
+        self.assertAlmostEqual(record['metrics']['cpu_ms_per_frame'], 500 / 11, delta=1.5)  # half a core
+        times = self.window_times(record)
+        room_start = VISIBLE_AFTER + press_at
+        self.assertGreaterEqual(times[0], room_start + ingame.ROOM_SKIP_S - 1)
+        self.assertLessEqual(times[-1], room_start + 63.7)
+        self.assertAlmostEqual(times[-1] - times[0], ingame.ROOM_WINDOW_S, delta=1)
+
+    def test_a_room_nobody_starts_or_one_that_ends_early_is_an_invalid_run(self):
+        record = self.play(room_frames(press_at=1e9))
+        self.assertTrue(record['problems'][0].startswith('no-room'))
+        self.assertEqual(self.journal[-1], 'restore')
+        self.setUp()
+        record = self.play(room_frames(press_at=30.0, length=40.0))
+        self.assertEqual([problem.split(':')[0] for problem in record['problems']], ['room-ended'])
+
+
+class UncoveredTests(BenchTestCase):
+    def test_worn_at_the_start_then_uncovered_runs_are_valid_with_the_displays_kept_on(self):
+        off_at = self.headset.now + 5
+        power_when_uncovered = []
+
+        def edit(stats):
+            if self.headset.now >= off_at:
+                stats.update(hmd_activity=0)
+                power_when_uncovered.append(self.vrcmd.values[ingame.POWER_SETTING])
+
+        self.headset.edit_stats = edit
+        self.bench(uncovered=True, sensors=lambda: {'temp_c': 61.0, 'gpu_mhz': 800, 'gaze_valid': False}).run()
+        self.assertEqual([r['valid'] for r in self.runs()], [True, True])
+        self.assertEqual(self.runs()[0]['metrics']['gaze_valid_share'], 0.0)
+        self.assertEqual(self.meta()['sensor'], 'uncovered')
+        self.assertEqual(set(power_when_uncovered), {ingame.KEEP_DISPLAYS_ON_S})
+        self.assertEqual(self.vrcmd.values[ingame.POWER_SETTING], 5.0)
+
 
 class AbortTests(BenchTestCase):
-    def test_lock_screen_before_the_start_touches_nothing_and_during_the_run_cleans_up(self):
-        self.headset.lock_screen_when = lambda: True
-        self.abort('lock-screen')
-        self.assertEqual((self.journal, self.headset.launches), ([], []))
-        self.setUp()
-        self.headset.lock_screen_when = lambda: self.headset.since_launch() >= 18
-        self.abort('lock-screen')
-        self.assert_cleaned_up('lock-screen')
+    def test_a_lock_screen_or_an_unreadable_flag_before_the_start_touches_nothing_and_later_cleans_up(self):
+        for flag in (True, None):
+            with self.subTest(flag):
+                self.setUp()
+                self.headset.lock_screen_when = lambda: flag
+                self.abort('lock-screen')
+                self.assertEqual((self.journal, self.headset.launches), ([], []))
+                self.setUp()
+                self.headset.lock_screen_when = lambda: flag if self.headset.since_launch() >= 18 else False
+                self.abort('lock-screen')
+                self.assert_cleaned_up('lock-screen')
 
-    def test_headset_in_standby_at_the_start_is_refused(self):
-        self.headset.edit_stats = lambda s: s.update(hmd_activity=3)
-        with self.assertRaises(Refused):
-            self.bench().run()
-        self.assertEqual((self.journal, self.headset.launches), ([], []))
+    def test_one_presence_hit_after_the_timeout_is_raised_lights_the_displays_for_the_whole_bench(self):
+        put_on, taken_off = self.headset.now + 30, self.headset.now + 31
+        window = (VISIBLE_AFTER + ingame.WARMUP_S, RUN_END)
+        timeout_at_the_hit = []
+
+        def edit(stats):
+            if self.headset.now < put_on:
+                stats.update(hmd_activity=3, hmd_pose_valid=False)  # standby
+            elif self.headset.now < taken_off:
+                timeout_at_the_hit.append(self.vrcmd.values[ingame.POWER_SETTING])
+            elif not window[0] <= self.headset.since_launch() <= window[1]:
+                stats.update(hmd_activity=0)  # unworn, but the displays stay on
+
+        self.headset.edit_stats = edit
+        self.bench().run()
+        self.assertEqual([r['valid'] for r in self.runs()], [True, True])
+        self.assertEqual(set(timeout_at_the_hit), {ingame.KEEP_DISPLAYS_ON_S})
+
+    def test_displays_that_nobody_lights_abort_before_any_launch(self):
+        self.headset.edit_stats = lambda s: s.update(hmd_activity=3, hmd_pose_valid=False)
+        self.abort('not-worn')
+        self.assertEqual(self.headset.launches, [])
+        self.assert_cleaned_up('not-worn')
 
     def test_desktop_mode(self):
         self.headset.after_launch(5, lambda: self.headset.log_line('Could not initialize OpenVR'))
@@ -333,14 +490,6 @@ class AbortTests(BenchTestCase):
         error = self.abort('stop-failed')
         self.assertIn('perf_ab.py restore', str(error))
         self.assert_cleaned_up('stop-failed', restored=False)
-
-    def test_presence_lost_while_the_game_runs_never_stops_the_game(self):
-        """Stopping during a presence change crashed gamescope once, so the bench waits and finally gives up."""
-        self.headset.edit_stats = lambda s: s.update(hmd_activity=0) if self.headset.since_launch() >= RUN_END + 2 else None
-        self.abort('not-worn')
-        self.assertTrue(self.runs()[0]['valid'])
-        self.assertEqual(self.headset.terminations, 0)
-        self.assert_cleaned_up('not-worn', restored=False)
 
     def test_an_unexpected_exception_still_cleans_up_and_propagates(self):
         def explode(name):

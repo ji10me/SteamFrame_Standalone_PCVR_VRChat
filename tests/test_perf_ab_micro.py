@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import perf_ab_micro as micro
 from perf_ab_common import BASELINE
 from perf_ab_summary import ResultWriter, load_results
+from perf_ab_fixtures import fake_process
 
 RUN_SECONDS = 2.0
 COOL_DOWN_SECONDS = 10.0
@@ -102,6 +103,15 @@ class MicroBenchTest(unittest.TestCase):
                 self.assertTrue(run['problems'][0].startswith('busy-core'))
             else:
                 self.assertTrue(run['valid'], run['problems'])
+
+    def test_cleanup_stops_our_fexservers_but_not_one_a_game_started_from_the_same_release(self):
+        proc = self.directory / 'proc'
+        release_bin = (self.directory / 'release/runtime/usr/bin').resolve()
+        builds = [micro.FexBuild(BASELINE, release_bin / 'FEX')]
+        fake_process(proc, 111, 'FEXServer', {'FEX_SERVERSOCKETPATH': micro.SOCKET_PREFIX + BASELINE}, release_bin / 'FEXServer')
+        fake_process(proc, 222, 'FEXServer', {'FEX_SERVERSOCKETPATH': 'frame-pcvr-438100-6f057a2b'}, release_bin / 'FEXServer')
+        fake_process(proc, 333, 'FEXServer', {}, release_bin / 'FEXServer')
+        self.assertEqual(micro.own_fexservers(builds, proc), [111])
 
 
 class NativeBenchmark(unittest.TestCase):

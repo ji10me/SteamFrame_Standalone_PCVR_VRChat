@@ -262,13 +262,15 @@ def command_ingame(args) -> int:
     names = choose_candidates(context, args.variant)
     interrupt_on_termination()
     with context.bench_lock, result_directory(args.work, 'ingame') as directory:
-        power = ingame.PowerKeeper(ingame.VrCmd(), context.power_state, say) if args.keep_displays_on else None
+        power = ingame.PowerKeeper(ingame.VrCmd(), context.power_state, say)
         ingame.pin_controller()
         writer = summary.ResultWriter(directory, 'ingame')
         writer.write_meta(**run_meta(context, names))
         installation = context.installation
         ingame.Bench(installation.log_dir, lambda: ingame.read_openvr_stats(installation.stats_tool), context.swapper,
-                     writer, world, [BASELINE, *names], args.rounds, region=args.region, power=power, log=say).run()
+                     writer, world, [BASELINE, *names], args.rounds, region=args.region, power=power,
+                     uncovered=args.uncovered, log=say,
+                     sensors=lambda: ingame.read_sensors(installation.gaze_path)).run()
     return 0
 
 
@@ -342,8 +344,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument('--world', default=ingame.DEFAULT_WORLD, metavar='WORLD',
                      help=f'{", ".join(ingame.WORLD_PRESETS)} or a wrld_ id (default: {ingame.DEFAULT_WORLD})')
     sub.add_argument('--region', choices=ingame.REGIONS, default=ingame.DEFAULT_REGION)
-    sub.add_argument('--keep-displays-on', action='store_true',
-                     help='raise power.turnOffScreensTimeout for the run, so an uncovered sensor cannot blank the displays')
+    sub.add_argument('--uncovered', action='store_true',
+                     help='the headset lies unworn with its presence sensor open, so DFR stays off and everything '
+                          'renders at full rate')
 
     sub = command('summarize', command_summarize, 'medians, spread and change against the baseline')
     sub.add_argument('result', nargs='?', help='a result directory (default: the newest micro and ingame results)')

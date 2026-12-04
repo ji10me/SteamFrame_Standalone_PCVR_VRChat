@@ -204,7 +204,7 @@ class ReaderTests(unittest.TestCase):
 
 
 class StoreTests(SwapCase):
-    def test_hashes_replace_list_and_remove(self):
+    def test_hashes_replace_and_list(self):
         variant = self.add('a', 'mf')
         self.assertEqual(variant.hashes(), {release.MF_KEY: sha256(group_files('mf', 'cand')[release.MF_KEY])})
         with self.assertRaises(Refused):
@@ -212,5 +212,4 @@ class StoreTests(SwapCase):
         self.store.add('a', group_files('mf', 'second'), replace=True)
         self.assertEqual(self.store.load('a').hashes(), {release.MF_KEY: sha256(group_files('mf', 'second')[release.MF_KEY])})
         self.add('b', 'gst')
-        self.store.remove('a')
-        self.assertEqual(self.store.names(), ['b'])
+        self.assertEqual(self.store.names(), ['a', 'b'])

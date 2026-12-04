@@ -61,6 +61,7 @@ class Installation:
         self.state_dir = release / 'work' / 'perf-ab'
         self.lock_path = base / 'installer.lock'
         self.stats_tool = release / 'openvr-stats'
+        self.gaze_path = base / 'gaze/frame-gaze-v1.bin'  # written by the DFR gaze bridge while VRChat runs
         self.log_dir = prefix / 'pfx/drive_c/users/steamuser/AppData/LocalLow/VRChat/VRChat'
 
     @classmethod
@@ -197,9 +198,6 @@ class VariantStore:
             raise Refused(f'No variant named {name!r}')
         return Variant(name, self.root / name)
 
-    def remove(self, name: str) -> None:
-        shutil.rmtree(self.load(name).directory)
-
 
 def fexserver_pids(directory: Path, proc_root=Path('/proc')) -> List[int]:
     """FEXServer processes whose executable lives under `directory`."""
@@ -217,11 +215,11 @@ def process_alive(pid: int, proc_root=Path('/proc')) -> bool:
 
 
 def stop_processes(pids: List[int], proc_root=Path('/proc'), *, timeout: float = 5.0, sleep=time.sleep,
-                   clock=time.monotonic, kill=None) -> None:
+                   clock=time.monotonic) -> None:
     """SIGTERM exactly these PIDs and wait for them to go; raise if one stays."""
     for pid in pids:
         with contextlib.suppress(ProcessLookupError):
-            (kill or os.kill)(pid, signal.SIGTERM)
+            os.kill(pid, signal.SIGTERM)
     deadline = clock() + timeout
     while (alive := [pid for pid in pids if process_alive(pid, proc_root)]) and clock() < deadline:
         sleep(0.1)

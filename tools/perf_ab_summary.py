@@ -1,18 +1,17 @@
 """Result storage and reports for the A/B performance kit."""
 import json
 import math
-import re
 from pathlib import Path
+from statistics import median
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
-from perf_ab_common import BASELINE, PerfAbError, append_jsonl, median, utc_stamp, write_json_atomic
+from perf_ab_common import BASELINE, PerfAbError, append_jsonl, utc_stamp, write_json_atomic
 
 RESULT_FORMAT = 'sfvr-perf-ab-results-v1'
 MIN_ROUNDS_FOR_SIGNIFICANCE = 6
 
-def new_result_directory(work, kind: str, label: str = '') -> Path:
-    label = re.sub(r'[^A-Za-z0-9._-]+', '-', label).strip('-.')[:40]
-    base = f'{utc_stamp()}-{kind}' + (f'-{label}' if label else '')
+def new_result_directory(work, kind: str) -> Path:
+    base = f'{utc_stamp()}-{kind}'
     results = Path(work) / 'results'
     results.mkdir(parents=True, exist_ok=True, mode=0o700)
     for attempt in range(1, 100):
@@ -38,8 +37,7 @@ class ResultWriter:
         if samples:
             name = f'r{record["round"]}-{record["slot"]}-{record["variant"]}.jsonl'
             (self.directory / 'samples').mkdir(exist_ok=True, mode=0o700)
-            for sample in samples:
-                append_jsonl(self.directory / 'samples' / name, sample)
+            append_jsonl(self.directory / 'samples' / name, *samples)
             record['samples'] = f'samples/{name}'
         append_jsonl(self.directory / 'runs.jsonl', record)
 
@@ -104,6 +102,7 @@ METRICS = {m.key: m for m in [
     Metric('cpu_ms_per_frame', 'game CPU time per frame', 'ms', 'lower', 2),
     Metric('cpu_temp_c', 'hottest CPU zone during the window, median', '\u00b0C', None, 1),
     Metric('gpu_mhz', 'GPU clock, median', 'MHz', None, 0),
+    Metric('gaze_valid_share', 'share of samples with a valid gaze (DFR on)', '', None, 2),
 ]}
 
 def _pct(new: float, old: float) -> Optional[float]:
@@ -153,17 +152,11 @@ def compare(row: Row, baseline: str, candidate: str) -> Comparison:
     return Comparison(delta, median(deltas) if deltas else None, len(rounds),
                       better if sign else None, sign_test_p_value(better, worse) if sign else None, bspread)
 
-def build_report(results: Results, baseline: Optional[str] = None) -> Report:
+def build_report(results: Results) -> Report:
     variants = results.variants()
-    if baseline:
-        if baseline not in variants:
-            raise PerfAbError(f'Baseline {baseline!r} is not one of: {", ".join(variants)}')
-    elif BASELINE in variants:
-        baseline = BASELINE
-    elif not variants:
+    if not variants:
         raise PerfAbError(f'{results.directory}: no runs')
-    else:
-        baseline = variants[0]
+    baseline = BASELINE if BASELINE in variants else variants[0]
     valid_runs: Dict[str, int] = {v: 0 for v in variants}
     invalid: List[dict] = []
     series_order: List[str] = []
@@ -239,7 +232,8 @@ LEGEND = ('Δ% median: change of the medians; paired Δ%: median of the per-roun
 
 def _header_facts(report: Report) -> List[str]:
     meta = report.results.meta
-    facts = [f'{k} {meta[k]}' for k in ('release', 'version', 'kernel', 'started', 'rounds') if meta.get(k)]
+    facts = [f'{k} {meta[k]}' for k in ('release', 'version', 'kernel', 'started', 'rounds', 'world', 'sensor')
+             if meta.get(k)]
     lines = [' | '.join(facts)] if facts else []
     for entry in meta.get('variants', []):
         lines.append(f'variant {entry["name"]}: {entry.get("description") or ""}'.rstrip())

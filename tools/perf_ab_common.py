@@ -75,10 +75,10 @@ def write_json_atomic(path, value, *, mode: int = 0o600) -> None:
     os.replace(temporary, path)
 
 
-def append_jsonl(path, record) -> None:
+def append_jsonl(path, *records) -> None:
     """Append one JSON object per line and flush, so a killed run keeps its data."""
     with open(path, 'a', encoding='utf-8') as stream:
-        stream.write(json.dumps(record, ensure_ascii=False) + '\n')
+        stream.writelines(json.dumps(record, ensure_ascii=False) + '\n' for record in records)
         stream.flush()
         os.fsync(stream.fileno())
 
@@ -164,13 +164,13 @@ def zone_temperatures(thermal_root=Path('/sys/class/thermal')) -> Dict[str, floa
         return {}
 
 
-def hottest_zone(zones: Dict[str, float], prefixes: Tuple[str, ...] = ('cpu', 'gpuss')) -> Optional[float]:
-    values = [value for name, value in zones.items() if name.startswith(prefixes)]
+def hottest_zone(zones: Dict[str, float]) -> Optional[float]:
+    values = [value for name, value in zones.items() if name.startswith(('cpu', 'gpuss'))]
     return max(values) if values else None
 
 
 def settled_temperature(read=zone_temperatures, *, samples: int = 3, interval: float = 0.2,
-                        sleep=time.sleep, prefixes: Tuple[str, ...] = ('cpu', 'gpuss')) -> Optional[float]:
+                        sleep=time.sleep) -> Optional[float]:
     """Hottest CPU/GPU zone, using each zone's median of a few quick samples.
 
     Single per-core zones spike for a fraction of a second under changing load; the
@@ -183,7 +183,7 @@ def settled_temperature(read=zone_temperatures, *, samples: int = 3, interval: f
         readings.append(read())
     medians = []
     for name in readings[0]:
-        if not name.startswith(prefixes):
+        if not name.startswith(('cpu', 'gpuss')):
             continue
         values = sorted(reading[name] for reading in readings if name in reading)
         medians.append(values[len(values) // 2])
@@ -205,14 +205,6 @@ def wait_until_cool(limit_c: float, timeout: float, *, read=settled_temperature,
         if clock() >= deadline:
             return False, temperature
         sleep(min(poll, max(0.0, deadline - clock())))
-
-
-def median(values: List[float]) -> float:
-    ordered = sorted(values)
-    middle = len(ordered) // 2
-    if len(ordered) % 2:
-        return ordered[middle]
-    return (ordered[middle - 1] + ordered[middle]) / 2
 
 
 def rotation(items: Sequence, round_index: int) -> List:
