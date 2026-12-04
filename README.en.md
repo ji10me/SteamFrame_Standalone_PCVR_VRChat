@@ -40,6 +40,9 @@ You must handle Steam agreements, Steam sign-in, and VRChat sign-in yourself. If
 If the Android version of VRChat is detected, the installer asks before removing it. Preserve any data you need before agreeing.
 Previously created pairing keys may still display the old name.
 
+Checking a download: the files of a release built by the release workflow (`.github/workflows/release.yml`) carry GitHub build-provenance attestations, checked with `gh attestation verify`; see [Auditable release builds](docs/REPRODUCIBLE_BUILDS.en.md).
+v0.3.7-alpha, which this page links to, and older releases were not built by the workflow and have no attestation.
+
 See the [detailed guide (Japanese)](installer/README.ja.md) for troubleshooting and compatibility-tool requirements.
 
 ## Usage and uninstallation
@@ -83,6 +86,7 @@ If installation fails, retry with the latest installer and [report the problem](
 | [Hardware video decoding (Japanese)](docs/HARDWARE_VIDEO_DECODE.md) | Iris H.264 fixes and validation |
 | [Public DFR repository](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR sources and documentation in English and Japanese |
 | [Third-party notices (Japanese)](installer/THIRD_PARTY.md) | Component sources, licenses, and corresponding source code |
+| [Auditable release builds](docs/REPRODUCIBLE_BUILDS.en.md) | Binaries are built by GitHub Actions from pinned sources: who is trusted, what to audit, how to verify a release |
 | [Development history (Japanese)](docs/VALIDATION.md) | Investigation and device-validation records |
 
 This project builds on FEX, Proton/Wine, DXVK, GStreamer, OpenVR, and other projects. Thanks to their developers and everyone who helped with testing and shared findings. Third-party copyright and attribution notices are preserved.

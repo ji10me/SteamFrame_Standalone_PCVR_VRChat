@@ -1,0 +1,55 @@
+# Every external input of the release build. Nothing is fetched that is not listed here, and every line is immutable:
+#   git    <name> <full 40-hex commit id>    <url>  <how it is known to be official: on=<ref> | valve=<proton pin>:<path> | fork-of=<pin>>
+#   file   <name> <sha256 of the download>   <url>  [file name]
+#   image  <name> <repository@sha256:digest> <platform>
+#   value  <name> <setting>                  (a build setting that changes the bytes, e.g. the CPU FEX is compiled for)
+# Fields are separated by whitespace; lines starting with # are comments. scripts/release/lib.sh reads this file.
+# scripts/release/check-pins.sh rejects any line that is not pinned by a full commit id, a SHA-256 or an image digest (or a plain value),
+# and every git pin must say why it is that commit. Online, it checks the claim: on=<ref> (the commit is on that branch or tag of the
+# repository it is fetched from), valve= (Valve's Proton pins it as that submodule) or fork-of= (the fork descends from the named
+# official pin and changes no submodule, so every submodule of the build is the official project's own).
+#
+# Trust: Valve (everything below that Valve ships or builds) and GitHub (the workflow runs what is in this repository).
+# Microsoft's Win32-OpenSSH (Windows installer only) is the one pinned binary input.
+
+# --- Valve build containers (Steam Runtime SDK images that Valve's Proton uses; tag 4.0.20260714.251823-0) -------------
+# llvm-mingw 20260721 / LLVM 22.1.8 (cross compiler for the Windows DLLs and the installer) and the arm64 build image.
+image sdk-x86_64-llvm  registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64-llvm@sha256:153f02f1c5243e5f63283219db9e1abd6c923d59257abbbebfa392d673bd21dc  linux/amd64
+image sdk-arm64-llvm   registry.gitlab.steamos.cloud/proton/steamrt4/sdk/arm64-llvm@sha256:3a8199ffdd54c51f47e1b0d059e6fe583745214043f1f8c2e2e18377e72a3776   linux/arm64
+
+# --- Valve's Proton: the commits whose submodule pins the valve= claims below refer to; on= ties them to Valve's own branches -----
+# experimental_11.0 commit 78669afa (2026-11-25, "experimental-bleeding-edge-11.0-480068-20261123-p50374f-w897287-d9e57fa-v30b0eb") = Proton
+# Experimental 20261123b, the build on the Frame; proton_11.0 at 2026-11-20 (stable). The experimental_11.0 head is one commit later.
+git proton-exp     78669afa5cfcd4c3f18ab9b29db3a9208d7b0718  https://github.com/ValveSoftware/Proton.git  on=refs/heads/experimental_11.0
+git proton-stable  e78e12322b45bb31e95420a98d41e9aa13c2c07f  https://github.com/ValveSoftware/Proton.git  on=refs/heads/proton_11.0
+
+# --- Wine (mf.dll): the wine commit of that Proton Experimental build; in-repo patch: patches/wine-mf-audio-rate-resume ---------
+git wine           89728752b1b199ef05e66d80b99d24830fbd29c2  https://github.com/ValveSoftware/wine.git  valve=proton-exp:wine
+
+# --- DXVK-DFR: fork built as is; its base is a commit on the default branch of doitsujin/dxvk ---------------------------
+# (Valve's DXVK pin 9e57fa0b is not an ancestor of the fork; Valve's proton_11.0 pin is not on master. See docs.)
+git dxvk-base      0cfe0898289fb11e3d8d0e1c62cd344b825b7d57  https://github.com/doitsujin/dxvk.git  on=refs/heads/master
+git dxvk-dfr       6f6ca5282bbb1ec5d96647df92c0e43db8233c02  https://github.com/ji10me/dxvk-steam-frame-dfr.git  fork-of=dxvk-base
+
+# --- FEX (Linux user space, aarch64): EAC fork; base = FEX-2610 = Valve's proton_11.0 pin ------------------------------
+git fex-base       14c92681f4d62cf84d901460e0358de09c8847a7  https://github.com/FEX-Emu/FEX.git  valve=proton-stable:FEX
+git fex-eac        6effd2384085818345ec32e6abb4181c7135a9a7  https://github.com/StonkGuy/FEX.git  fork-of=fex-base
+# License texts that FEX's drm-headers submodule does not carry (as in the v0.3.7 runtime): Linux e0d8e8de, by SHA-256
+file linux-gpl-2.0          8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa  https://raw.githubusercontent.com/torvalds/linux/e0d8e8de8bcb1ef7b749033b5af5518ba8df7bec/LICENSES/preferred/GPL-2.0
+file linux-syscall-note     8e378ab93586eb55135d3bc119cce787f7324f48394777d00c34fa3d0be3303f  https://raw.githubusercontent.com/torvalds/linux/e0d8e8de8bcb1ef7b749033b5af5518ba8df7bec/LICENSES/exceptions/Linux-syscall-note
+# FEX is compiled with -mcpu=<this value> (its CMake option TUNE_CPU): that core's instruction set AND scheduling model, so the binaries
+# need a CPU with the same extensions (ARMv9.2-A: LSE atomics, dot product, i8mm, bf16, SVE2). The Frame's 8 cores (2x Cortex-A520, 5x A720,
+# 1x X4) report one feature set, and FEX's own `native` choice (Scripts/aarch64_fit_native.py) is cortex-a720 there. The value is recorded
+# in the archive's PREBUILT.json (build.tune_cpu). To try another CPU, change this one line.
+value fex-tune-cpu  cortex-a720
+
+# --- GStreamer: official tag 1.22.0 of the monorepo (core, base and good in one commit), patched by patches/gstreamer-iris-drain-restart ---
+git gstreamer      f13c65d977b740b5955343d320dcf2061bbdf62d  https://github.com/GStreamer/gstreamer.git  on=refs/tags/1.22.0
+
+# --- Windows installer inputs -------------------------------------------------------------------------------------------
+# OpenVR 2.15.6 (Valve, commit 0924064316de3effbcd1acf1e309182a2deb1c05): the header and licence that the kit ships;
+# only these two files are needed, so no clone
+file openvr-header   1e6ed57199896cc1f7c5484e50fa18955e97be15be690beb28d998c877ead7fd  https://raw.githubusercontent.com/ValveSoftware/openvr/0924064316de3effbcd1acf1e309182a2deb1c05/headers/openvr.h  openvr.h
+file openvr-license  f56ff606104d4ef18e617921a75c73ad73b5a1a1d70c69590c29de16919e04ad  https://raw.githubusercontent.com/ValveSoftware/openvr/0924064316de3effbcd1acf1e309182a2deb1c05/LICENSE  openvr-LICENSE
+# Microsoft's Win32-OpenSSH (embedded in FrameSetup.exe only; the Linux install path does not use it)
+file openssh       b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957  https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64.zip

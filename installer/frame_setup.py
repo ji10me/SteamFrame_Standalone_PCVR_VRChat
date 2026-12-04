@@ -22,15 +22,9 @@ sys.dont_write_bytecode = True
 KIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(KIT / 'support'))
 VERSION = 'alpha-dfr-h264-swap-20261111-0.3.7'
-FEX_COMMIT = '6effd2384085818345ec32e6abb4181c7135a9a7'
 RUNTIME = ('FEX', 'FEXBash', 'FEXGetConfig', 'FEXOfflineCompiler', 'FEXServer', 'FEXServerManager', 'FEXpidof')
-DFR_HASHES = {'d3d11.dll': 'a112b719c417c78abe13de88bd6c9be45aac252a9c153ad432740b0a44298db0',
-              'dxgi.dll': 'ae23062e195df360abbed15cafba0e2814324c920c2f40fc8b4865538538d89d'}
-GST_HASH = '3f6417451f0060f5d573fded651b4fac9c751f0226e45ce6fcb6c958cd6643a6'
+DFR_FILES = ('d3d11.dll', 'dxgi.dll')
 INSTALL_TEMPERATURE_LIMIT = 95
-BUILD_PAUSE_TEMPERATURE = 92
-BUILD_RESUME_TEMPERATURE = 85
-MF_HASH = 'e4c80315b6d1bc9ad80c1ec3a19ec0247d7435082d18a0f8938bd00577c398e0'
 
 def sha(path):
     h = hashlib.sha256()
@@ -38,8 +32,11 @@ def sha(path):
         for block in iter(lambda: f.read(1024*1024), b''): h.update(block)
     return h.hexdigest()
 
-def emit(stage, message):
-    print(json.dumps({'stage': stage, 'message': message}, ensure_ascii=False), flush=True)
+# One JSON event per line. message: the Japanese text shown in the app. message_en: the same in English, for logs (CI, Linux guide).
+def emit(stage, message, message_en=None):
+    event = {'stage': stage, 'message': message}
+    if message_en: event['message_en'] = message_en
+    print(json.dumps(event, ensure_ascii=False), flush=True)
 
 def atomic(path, value):
     path = Path(path)
@@ -55,7 +52,7 @@ def base(home=None): return Path(home or Path.home()) / '.local/share/frame-pcvr
 def verify_kit(kit=KIT):
     kit = Path(kit)
     manifest = json.loads((kit / 'MANIFEST.json').read_text())
-    if manifest.get('format') != 'frame-easy-dfr-h264-v1': raise RuntimeError('パッケージの形式が違います。')
+    if manifest.get('format') != 'frame-easy-dfr-h264-v2': raise RuntimeError('パッケージの形式が違います。')
     expected = set(manifest['files']) | {'MANIFEST.json'}
     present = {p.relative_to(kit).as_posix() for p in kit.rglob('*') if p.is_file() or p.is_symlink()}
     if expected != present: raise RuntimeError('パッケージに不足・追加ファイルがあります。')
@@ -63,10 +60,6 @@ def verify_kit(kit=KIT):
         p = kit / n
         if Path(n).is_absolute() or '..' in Path(n).parts or p.is_symlink() or sha(p) != h:
             raise RuntimeError('パッケージのチェックサムが一致しません。')
-    if ({n: sha(kit / 'payload/dfr' / n) for n in DFR_HASHES} != DFR_HASHES or
-        sha(kit / 'payload/video/libgstvideo4linux2.so') != GST_HASH or
-        sha(kit / 'payload/wine/mf.dll') != MF_HASH):
-        raise RuntimeError('確認済みDFR・動画部品と異なります。')
     return manifest
 
 def game_active(proc=Path('/proc')):
@@ -119,56 +112,30 @@ def resource_error(temp, mem, free, elapsed, timeout, label, *, startup=False):
             'GiB、空き容量='+format(free/1024**3,'.2f')+'GiB、作業時間='+str(int(elapsed))+'秒。'+advice+
             ' 共有Steam部品と起動設定は上書きしません。')
 
-def run(command, folder, label, env=None, timeout=3600, cool_build=False):
+def run(command, folder, label, env=None, timeout=3600):
     """Keep compiler output on the recipient, bound process group and resources."""
     temp, mem = sensors()
     error = resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True)
     if error:raise RuntimeError(error)
     # This supervises only our own build process group, never Steam or the game.
-    cooling_total=0.0
-    if cool_build and temp>=BUILD_PAUSE_TEMPERATURE:
-        emit('cooling','FEX作成前の温度調整を待っています。85℃以下で開始します。電力モード・クロックは変更しません。')
-        while temp>BUILD_RESUME_TEMPERATURE:
-            if cooling_total>=900:raise RuntimeError('FEXの温度調整が15分以内に完了しません。Frameを通気のよい場所で休ませて再実行してください。')
-            time.sleep(1);cooling_total+=1
-            temp,mem=sensors()
-            error=resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True)
-            if error:raise RuntimeError(error)
-    before_build_cooling=cooling_total
     with (folder/(label+'.log')).open('x') as log:
         child = subprocess.Popen(list(map(str, command)), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                  env=env, start_new_session=True)
-        started = time.monotonic();notice=started+20;paused_at=None
+        started = time.monotonic();notice=started+20
         try:
             while child.poll() is None:
                 temp, mem = sensors()
                 now=time.monotonic()
-                paused_seconds=now-paused_at if paused_at is not None else 0
-                elapsed=now-started-(cooling_total-before_build_cooling+paused_seconds)
-                error=resource_error(temp,mem,shutil.disk_usage(folder).free,max(0,elapsed),timeout,label)
+                error=resource_error(temp,mem,shutil.disk_usage(folder).free,now-started,timeout,label)
                 if error:raise RuntimeError(error)
-                if cool_build:
-                    if paused_at is None and temp>=BUILD_PAUSE_TEMPERATURE:
-                        with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGSTOP)
-                        paused_at=now
-                        emit('cooling','温度'+format(temp,'.1f')+'℃のためFEX作成だけを一時停止しました。85℃以下で自動再開します。')
-                    elif paused_at is not None and temp<=BUILD_RESUME_TEMPERATURE:
-                        with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGCONT)
-                        cooling_total+=now-paused_at;paused_at=None
-                        emit('build-fex','温度'+format(temp,'.1f')+'℃を確認し、FEX作成を再開しました。')
-                    if cooling_total+(now-paused_at if paused_at is not None else 0)>=900:
-                        raise RuntimeError('FEX作成中の温度調整が合計15分に達しました。Frameを通気のよい場所で休ませて再実行してください。')
                 if now>=notice:
-                    message=('温度調整を待っています。' if paused_at is not None else '専用環境の作成を続けています。')
-                    emit('working',message+' 温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
+                    emit('working','専用環境の作成を続けています。 温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
                     notice=now+20
                 time.sleep(.2)
             if child.returncode: raise RuntimeError(label+'に失敗しました。Frame内の導入ログを確認してください。')
         finally:
             if child.poll() is None:
                 with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGTERM)
-                if paused_at is not None:
-                    with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGCONT)
                 try: child.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGKILL)
@@ -244,7 +211,7 @@ def preflight():
         errors.append('Steam Frameの通常ユーザーで実行してください。')
     if game_active(): errors.append('VRChatを完全に終了してから再実行してください。')
     tools=['python3','clang','clang++','ld.lld','patchelf','cp']
-    if not (KIT/'payload/fex/runtime.tar.xz').is_file():tools+=['git','cmake','ninja']
+    if not (KIT/'payload/fex/runtime.tar.xz').is_file():errors.append('パッケージにビルド済みFEX（payload/fex/runtime.tar.xz）がありません。')
     for tool in tools:
         if not shutil.which(tool): errors.append('必要な開発ツールがありません: '+tool)
     if not (p['steam']/'appmanifest_438100.acf').is_file():errors.append('Steamで先にインストールしてください: VRChat（Windows版）')
@@ -290,49 +257,17 @@ def copy_tree(source, target, work, label):
     target.parent.mkdir(parents=True, exist_ok=True)
     run(['cp','-a','--reflink=auto',str(source)+'/.',target],work,label,timeout=600)
 
-def audited_local_candidate(home, require_dfr=False):
-    # Reuse only this recipient's own, hash-verified build. Nothing is exported.
-    root=home/'.local/share/frame-pcvr/candidates'
-    for record in sorted(root.glob('*/integration.json')):
-        try:
-            j=json.loads(record.read_text());c=record.parent
-            if j.get('state')!='smoke-passed' or j.get('commit')!=FEX_COMMIT or not j.get('standard_unchanged'): continue
-            if set(j.get('runtime_hashes',{}))!=set(RUNTIME): continue
-            if not all(sha(c/'usr/bin'/n)==h for n,h in j['runtime_hashes'].items()):continue
-            if not all(sha(home/'.local/share/Steam/steamapps/common/FEX-Emu'/n)==h for n,h in j['standard_hashes'].items()):continue
-            if not all(sha(c/n)==h for n,h in j.get('extra_hashes',{}).items()):continue
-            if require_dfr:
-                private=j.get('private_proton',{});hashes=private.get('private_hashes',{})
-                if not all(hashes.get('files/lib/wine/dxvk/x86_64-windows/'+n)==h for n,h in DFR_HASHES.items()):continue
-                proton=Path(private['path'])
-                proton.resolve().relative_to((home/'.local/share/frame-pcvr/proton').resolve())
-                if not all(sha(proton/n)==h for n,h in hashes.items()):continue
-            return c
-        except (OSError,ValueError,KeyError):continue
-    return None
-
 def prepare_runtime(release, p):
     runtime=release/'runtime'; standard=p['standard']; work=release/'work'
     runtime.mkdir(mode=0o700)
     for n in ('emulator.json','fex-compat-tool','unshare.py','toolmanifest.vdf'):
         shutil.copy2(standard/n,runtime/n)
     for n in ('usr/lib','usr/share'):copy_tree(standard/n,runtime/n,work,'copy-'+n.replace('/','-'))
-    packed=KIT/'payload/fex/runtime.tar.xz'
-    if packed.is_file():
-        if __package__:from . import prebuilt_fex
-        else:import prebuilt_fex
-        emit('prebuilt-fex','同梱のビルド済みFEXを検査・展開します。FEX本体のコンパイルは不要です。')
-        stage=prebuilt_fex.unpack(packed,release/'prebuilt-fex')
-        run([stage/'usr/bin/FEXGetConfig','--version'],work,'prebuilt-fex-version',timeout=30)
-    else:
-        stage=audited_local_candidate(p['home'])
-    if stage is None:
-        emit('build-fex','初回用のFEXを作成しています。時間がかかる場合があります。')
-        env=dict(os.environ,FEX_FRAME_WORK=str(release/'build-fex'),FEX_FRAME_JOBS='1',PYTHONDONTWRITEBYTECODE='1')
-        run(['sh',KIT/'support/scripts/build-fex-stage.sh'],work,'build-fex',env,timeout=7200,cool_build=True)
-        stages=list((release/'build-fex').glob('*/stage'))
-        if len(stages)!=1:raise RuntimeError('FEXのビルド結果を特定できません。')
-        stage=stages[0]
+    if __package__:from . import prebuilt_fex
+    else:import prebuilt_fex
+    emit('prebuilt-fex','同梱のビルド済みFEXを検査・展開します。FEX本体のコンパイルは不要です。','Verifying and unpacking the bundled prebuilt FEX. FEX does not need to be compiled.')
+    stage=prebuilt_fex.unpack(KIT/'payload/fex/runtime.tar.xz',release/'prebuilt-fex')
+    run([stage/'usr/bin/FEXGetConfig','--version'],work,'prebuilt-fex-version',timeout=30)
     (runtime/'usr/bin').mkdir()
     for n in RUNTIME:shutil.copy2(stage/'usr/bin'/n,runtime/'usr/bin'/n)
     for n in ('FEXCompatTool','ConfigTemplate.json','VERSIONS.txt'):shutil.copy2(stage/n,runtime/n)
@@ -361,14 +296,6 @@ def prepare_runtime(release, p):
 
 def prepare_prefix(release, runtime, p):
     prefix=p['base']/'p'; source=p['prefix']
-    local=audited_local_candidate(p['home'],require_dfr=True)
-    if local:
-        metadata=json.loads((local/'integration.json').read_text())
-        hashes=metadata.get('private_proton',{}).get('private_hashes',{})
-        if all(hashes.get('files/lib/wine/dxvk/x86_64-windows/'+n)==h for n,h in DFR_HASHES.items()):
-            candidate=Path(metadata['compat_data'])
-            candidate.resolve().relative_to((p['home']/'.local/share/frame-pcvr/c').resolve())
-            if (candidate/'pfx/user.reg').is_file():source=candidate
     # Only copy this recipient's own stopped prefix, never a packaged account.
     if (source/'pfx/user.reg').is_file():
         copy_tree(source,prefix,release/'work','copy-prefix')
@@ -404,7 +331,7 @@ def prepare_prefix(release, runtime, p):
 
 def prepare_proton(release,p):
     proton=release/'proton';copy_tree(p['proton'],proton,release/'work','copy-proton')
-    for n in DFR_HASHES:
+    for n in DFR_FILES:
         dest=proton/'files/lib/wine/dxvk/x86_64-windows'/n
         dest.resolve().relative_to(proton.resolve())
         dest.unlink();shutil.copy2(KIT/'payload/dfr'/n,dest)
@@ -416,10 +343,6 @@ def prepare_proton(release,p):
 
 def rebase_prefix_links(prefix,proton,p):
     parents=[p['proton']]
-    local=audited_local_candidate(p['home'],require_dfr=True)
-    if local:
-        record=json.loads((local/'integration.json').read_text()).get('private_proton')
-        if record:parents.append(Path(record['path']))
     for directory,subdirs,files in os.walk(prefix,followlinks=False):
         for name in subdirs+files:
             item=Path(directory)/name
@@ -436,7 +359,7 @@ def rebase_prefix_links(prefix,proton,p):
     system=prefix/'pfx/drive_c/windows/system32'
     system.resolve().relative_to(prefix.resolve())
     system.mkdir(parents=True,exist_ok=True)
-    for name in DFR_HASHES:
+    for name in DFR_FILES:
         target=system/name
         if target.exists() or target.is_symlink():target.unlink()
         shutil.copy2(proton/'files/lib/wine/dxvk/x86_64-windows'/name,target)
@@ -508,26 +431,26 @@ def install(accept=False, uninstall_android=False):
         check=preflight()
         if not check['ready']:raise RuntimeError('\n'.join(check['errors']))
         for warning in check.get('warnings',[]):emit('warning',warning)
-        emit('prepare','専用の実行環境を作成しています。既存のSteam部品は上書きしません。')
+        emit('prepare','専用の実行環境を作成しています。既存のSteam部品は上書きしません。','Creating the dedicated environment. Existing Steam components are not overwritten.')
         runtime=prepare_runtime(release,p);prefix=prepare_prefix(release,runtime,p);proton=prepare_proton(release,p);prepare_bridge(release)
         rebase_prefix_links(prefix,proton,p)
         for n in ('launch.py','session.py'):shutil.copy2(KIT/n,release/n)
         install_swap_helper(root)
         config={'runtime':str(runtime),'prefix':str(prefix),'proton':str(proton),'standard':str(p['standard']),'standard_proton':str(p['proton']),
                 'hashes':{str(f.relative_to(release)):sha(f) for f in [runtime/'emulator.json',runtime/'ConfigTemplate.json',runtime/'FEXCompatTool',*[runtime/'usr/bin'/n for n in RUNTIME],
-                          *[proton/'files/lib/wine/dxvk/x86_64-windows'/n for n in DFR_HASHES],proton/'files/lib/wine/x86_64-windows/mf.dll',release/'video/libgstvideo4linux2.so',release/'gaze-bridge',release/'openvr-stats']}}
+                          *[proton/'files/lib/wine/dxvk/x86_64-windows'/n for n in DFR_FILES],proton/'files/lib/wine/x86_64-windows/mf.dll',release/'video/libgstvideo4linux2.so',release/'gaze-bridge',release/'openvr-stats']}}
         atomic(release/'runtime.json',config)
-        emit('verify','FEXとVulkanを検査しています。')
+        emit('verify','FEXとVulkanを検査しています。','Checking FEX and Vulkan.')
         env=dict(os.environ,FEX_PORTABLE='1',FEX_ROOTFS='/usr/share/guestos/fex-mesa',FEX_APP_CONFIG_LOCATION=str(prefix/'fex-emu')+'/',FEX_APP_CONFIG=str(prefix/'fex-emu/setup-app.json'),FEX_APP_DATA_LOCATION=str(prefix)+'/',FEX_SERVERSOCKETPATH='frame-easy-probe')
         run([runtime/'usr/bin/FEX','/usr/bin/true'],release/'work','fex-smoke',env,timeout=30)
         probe_vulkan(release,runtime,prefix)
         import_local_calibration(p)
         if game_active():raise RuntimeError('導入中にVRChatが起動されました。起動設定は変更しません。')
-        emit('activate','VRChat専用の起動設定を保存しています。')
+        emit('activate','VRChat専用の起動設定を保存しています。','Saving the launch settings dedicated to VRChat.')
         journal['phase']='activating';atomic(root/'installation.json',journal)
         set_options_checked(old,journal['new_options']);changed=True
         journal['phase']='installed';atomic(root/'installation.json',journal)
-        emit('installed','インストールが完了しました。SteamでProton Experimental・VRモードを選び、VRChatを起動してください。')
+        emit('installed','インストールが完了しました。SteamでProton Experimental・VRモードを選び、VRChatを起動してください。','Installation complete. In Steam, choose Proton Experimental and VR mode, then launch VRChat.')
     except BaseException:
         if changed or options_get()==journal['new_options']:
             set_options_checked(journal['new_options'],old)
@@ -535,7 +458,7 @@ def install(accept=False, uninstall_android=False):
             try:platform_module().restore(p['steam'],journal,lambda:atomic(root/'installation.json',journal),emit,active=game_active)
             except Exception as error:
                 journal['platform_restore_error']=str(error)
-                emit('restore-pending','元の版への復旧が未完了です。アンインストールで再試行できます。')
+                emit('restore-pending','元の版への復旧が未完了です。アンインストールで再試行できます。','Restoring the original version is not finished. Run uninstall to retry.')
         journal['phase']='failed';atomic(root/'installation.json',journal)
         raise
 
@@ -544,7 +467,7 @@ def uninstall(root=None,get=None,put=None,active=None):
     root=Path(root or base())
     if root.is_symlink():raise RuntimeError('導入先がsymlinkです。削除せず停止します。')
     state=root/'installation.json'
-    if not state.exists():emit('uninstalled','このパッケージは導入されていません。');return
+    if not state.exists():emit('uninstalled','このパッケージは導入されていません。','This package is not installed.');return
     if active():raise RuntimeError('VRChatを完全に終了してからアンインストールしてください。')
     j=json.loads(state.read_text());release=Path(j['release'])
     if j.get('format')!='frame-easy-install-v1':raise RuntimeError('未対応の導入記録です。保持して停止します。')
@@ -572,7 +495,7 @@ def uninstall(root=None,get=None,put=None,active=None):
     helper=root/'swap_admin.py'
     if helper.is_file() and not helper.is_symlink() and sha(helper) in (j.get('swap_helper_sha256'),sha(KIT/'swap_setup.py')):helper.unlink()
     state.rename(retained/('installation-'+str(time.time_ns())+'.json'))
-    emit('uninstalled','元の起動設定へ戻しました。ログイン情報・設定を守るため、専用データはFrame内に保管しました。')
+    emit('uninstalled','元の起動設定へ戻しました。ログイン情報・設定を守るため、専用データはFrame内に保管しました。','Restored the original launch settings. To protect your login information and settings, the dedicated data was kept on the Frame.')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
