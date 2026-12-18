@@ -2,6 +2,7 @@
 // Fixed append-only buffer: no addresses, textures, gaze or game data.
 #pragma once
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #ifdef _WIN32
