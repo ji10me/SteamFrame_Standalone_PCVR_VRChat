@@ -5,6 +5,7 @@
 利用者向けの配布ZIPを展開し、`FrameSetup.exe`を起動します。
 中身はEXE・`LICENSE.txt`・`THIRD_PARTY_LICENSES.txt`の3ファイルです。
 詳しい導入・削除・補助スワップの操作は[インストール説明書](../installer/README.ja.md)を参照してください。
+LinuxのPCからSSHで同じ導入を行う手順は[Linux PCからのセットアップ](LINUX_INSTALL.md)にあります。
 
 ## 初回起動後の設定
 

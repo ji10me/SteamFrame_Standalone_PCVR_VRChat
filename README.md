@@ -41,6 +41,7 @@ Android版VRChatが見つかった場合は、削除の確認が表示されま�
 以前作成したペアリングキーでは、旧名が表示される場合があります。
 
 詳しい手順、導入できない場合の対処、必要な互換ツールについては [インストール説明書](installer/README.ja.md) を参照してください。
+LinuxのPCからSSHで導入する場合は、[Linux PCからのセットアップ](docs/LINUX_INSTALL.md)を参照してください（一部は未検証です）。
 
 ## 使い方・アンインストール
 
@@ -81,6 +82,7 @@ Windows実機での初回ペアリングから導入・管理者認証・削除�
 |---|---|
 | [設計書](docs/ARCHITECTURE.md) | 構成と開発方針 |
 | [Windowsセットアップ](docs/EASY_INSTALLER.md) | 配布物・導入・削除の詳細 |
+| [Linux PCからのセットアップ](docs/LINUX_INSTALL.md) | SSHでの導入・削除 |
 | [動画デコードの修正](docs/HARDWARE_VIDEO_DECODE.md) | Iris向けH.264対応と検証 |
 | [公開DFRリポジトリ](https://github.com/ji10me/dxvk-steam-frame-dfr) | DFR関連のソースと日英の説明 |
 | [第三者ライセンス](installer/THIRD_PARTY.md) | 部品の出典・ライセンス・対応ソース |
