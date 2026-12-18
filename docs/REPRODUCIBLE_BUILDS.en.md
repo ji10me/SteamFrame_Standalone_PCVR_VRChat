@@ -101,7 +101,7 @@ The FEX of a release is therefore built from the fork in Valve's compiler image 
 
 `REPO` below is the repository that **published** the release: `ji10me/SteamFrame_Standalone_PCVR_VRChat` for the project's own releases. A release that was built in a fork is attested in that fork.
 Looking an attestation up needs `gh` to be logged in (`gh auth login`). GitHub answers a bare `HTTP 404` both for a repository that did not publish a file and for a file that was modified, so check `REPO` first when you see it.
-Only releases that the workflow built carry attestations: v0.3.7-alpha and older releases have none.
+Only releases that the workflow built carry attestations: v0.3.8-alpha and older releases have none.
 
 **1. Provenance (needs `gh`, no build).** Every file of a release, and the `FrameSetup.exe` inside the distribution zip, is attested by the `release.yml` of `REPO`, for this tag and this commit:
 

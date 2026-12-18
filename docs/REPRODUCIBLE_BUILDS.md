@@ -102,7 +102,7 @@ FEXがValve自身のものと違う点: Frameにある`FEX-Emu`（LinuxのFEX）
 
 以下の`REPO`は、そのリリースを**公開した**リポジトリです。このプロジェクトのリリースなら`ji10me/SteamFrame_Standalone_PCVR_VRChat`です。フォークでビルドしたリリースのattestationは、そのフォークにあります。
 attestationの検索には、`gh`にログイン（`gh auth login`）している必要があります。GitHubは、公開していないリポジトリを指定した場合も、ファイルが改変されている場合も、同じ`HTTP 404`だけを返します。404が出たら、まず`REPO`を確認してください。
-attestationが付くのは、ワークフローがビルドしたリリースだけです。v0.3.7-alphaとそれ以前のリリースには付いていません。
+attestationが付くのは、ワークフローがビルドしたリリースだけです。v0.3.8-alphaとそれ以前のリリースには付いていません。
 
 **1. 来歴（`gh`だけで可能、ビルド不要）**。リリースのすべてのファイルと、配布ZIPの中の`FrameSetup.exe`には、`REPO`の`release.yml`が、このタグとこのコミットについて作ったattestationが付いています。
 

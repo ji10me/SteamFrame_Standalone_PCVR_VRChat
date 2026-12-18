@@ -136,6 +136,17 @@ class KitFixture(unittest.TestCase):
 
 
 class BuildRecordTests(KitFixture):
+    def test_kit_preserves_both_fex_inventories_and_codec_pins(self):
+        kit = self.assemble()
+        compatibility = json.loads(kit['compatibility.json'])
+        self.assertIn('steam_codecs.py', kit)
+        self.assertEqual(len(compatibility['steam_codecs']), 5)
+        legacy = compatibility['standard_fex']
+        current = compatibility['standard_fex_27301661']
+        self.assertIn('unshare.py', legacy)
+        self.assertEqual(set(current), set(legacy) - {'unshare.py'})
+        self.assertNotEqual(current['fex-compat-tool'], legacy['fex-compat-tool'])
+
     def test_matching_record_is_embedded_byte_identical(self):
         kit = self.assemble()
         self.assertEqual(kit['payload/BUILD.json'], self.record.read_bytes())

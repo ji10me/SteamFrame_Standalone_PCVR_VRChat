@@ -105,9 +105,7 @@ def assemble_kit(assets,openvr,toolchain,build_record,root=ROOT):
  kit={}
  for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_install.js','prebuilt_fex.py','steam_codecs.py']:kit[n]=(root/'installer'/n).read_bytes()
  for n in ['LICENSE','LICENSE.md','LICENSE.en.md']:kit[n]=(root/n).read_bytes()
- compatibility=json.loads((root/'installer/compatibility.json').read_bytes())
- compatibility['standard_fex_27301661']=json.loads((root/'installer/fex-27301661.json').read_bytes())
- kit['compatibility.json']=(json.dumps(compatibility,indent=2)+'\n').encode()
+ kit['compatibility.json']=(root/'installer/compatibility.json').read_bytes()
  for n in BINARIES:kit['payload/'+n]=(assets/n).read_bytes()
  record_bytes=build_record.read_bytes();record=json.loads(record_bytes)
  check_build_record(record,{n:hash_bytes(data) for n,data in kit.items()})

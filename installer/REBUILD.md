@@ -23,7 +23,7 @@ Valveが配布するSteam Runtime SDKコンテナー（ダイジェスト固定�
 
 1. **作成元**: リリースのファイルと、配布ZIPの中のFrameSetup.exeにはGitHub Actionsのビルド来歴証明（attestation）が付きます。
    確認のコマンド（`gh attestation verify`）は、リリースの説明に記入済みで載っています（`gh auth login`でログインが必要です）。
-   ワークフローがビルドしたリリースだけが対象で、それ以前のリリース（v0.3.7-alphaなど）には付きません。
+   ワークフローがビルドしたリリースだけが対象で、それ以前のリリース（v0.3.8-alphaなど）には付きません。
 2. **再ビルドと比較**: 該当タグをチェックアウトして`scripts/release/verify.sh --repo <OWNER/REPO> <タグ>`を実行します（Docker・gh・git・python3が必要）。
    来歴証明を確認したうえで、同じ固定コンテナーで再ビルドし、リリースのファイルとバイト単位で比較します。
    FEXはaarch64のホストでビルドします（それ以外では、qemu上で動かす`SFVR_FEX_EMULATED=1`）。
@@ -75,7 +75,7 @@ Valveが配布するSteam Runtime SDKコンテナー（ダイジェスト固定�
 `installer/compatibility.json`（導入パッケージの`compatibility.json`）は、このインストーラーを試したValve配布の部品のSHA-256の一覧です。
 ビルドした成果物ではなく、`BUILD.json`には含まれません。導入時の検査だけに使います。
 
-- `standard_fex`: Steamの`FEX-Emu`（`rootfs`と`__pycache__`を除く全ファイル）。異なる版なら、推測で適用せず導入を止めます。
+- `standard_fex` / `standard_fex_27301661`: Steamの`FEX-Emu`（`rootfs`と`__pycache__`を除く全ファイル）。異なる版なら、推測で適用せず導入を止めます。
 - `standard_proton`: `Proton - Experimental`の`proton`・`version`・`d3d11.dll`・`dxgi.dll`・`mf.dll`。異なる版は警告だけで続行します。
 
 一覧がFrameの今の部品と一致するか確認する、読み取りだけの手順です（Frameのターミナルで、リポジトリの`installer/`を置いた場所から実行します）。
@@ -92,7 +92,7 @@ def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 steam = Path.home() / '.local/share/Steam/steamapps/common'
 fex, proton = steam / 'FEX-Emu', steam / 'Proton - Experimental'
 now = {
-    'standard_fex': {p.relative_to(fex).as_posix(): sha(p) for p in fex.rglob('*')
+    ('standard_fex' if (fex / 'unshare.py').exists() else 'standard_fex_27301661'): {p.relative_to(fex).as_posix(): sha(p) for p in fex.rglob('*')
                      if p.is_file() and 'rootfs' not in p.relative_to(fex).parts and '__pycache__' not in p.parts},
     'standard_proton': {n: sha(proton / n) for n in (
         'proton', 'version', 'files/lib/wine/dxvk/x86_64-windows/d3d11.dll',
@@ -104,12 +104,11 @@ for section in now:
         state = ('missing' if name not in now[section] else 'extra' if name not in kit[section]
                  else 'changed' if now[section][name] != kit[section][name] else None)
         if state: print(section, state, name)
-print('same' if now == kit else 'different')
+print('same' if all(now[k] == kit[k] for k in now) else 'different')
 EOF
 ```
 
-新しい版で動作を確認したあとに一覧を更新するときは、末尾の比較の代わりに`print(json.dumps(now, indent=2))`の出力（2スペースインデント・末尾に改行）を`installer/compatibility.json`へ保存します。
-この一覧は照合だけに使い、導入するコードや部品を増やすことはありません。
+実機で確認した項目だけを更新してください。もう一方の FEX の一覧と、Steam クライアントから取得する5つのライブラリーの照合用ハッシュ（`steam_codecs`）も保持します。
 
 ## 上流のソース・ライセンスの取得先
 

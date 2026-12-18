@@ -13,6 +13,7 @@ the package is written.
 """
 import hashlib
 import io
+import json
 from pathlib import Path
 import stat
 import urllib.request
@@ -22,13 +23,7 @@ CDN = 'https://client-update.steamstatic.com/'
 MANIFEST = 'steam_client_steamrt64'
 PACKAGE = 'bins_codecs_steamrt64'
 MEMBER_PREFIX = 'ubuntu12_64/'
-LIBRARIES = {
-    'libavcodec.so.58': '2f8494ad8dff5846b082441b83ae16bcd2e100eea17d5fcc18fbf13eebd6b3a0',
-    'libavfilter.so.7': 'fa29c7f7b6e3f142b36e6056125a5106ecae49a533c91316c3c9c7ef63ae43f3',
-    'libavformat.so.58': '44fae5df238b6c15a670faaaa01fc9b384fa8c735cd6ef2a3aa4048d883ce78b',
-    'libavutil.so.56': 'abe873b05afcc2ab76f04311d2889536895e2cabf664c977edd8277c186c0dc5',
-    'libvpx.so.6': '9d49a91cd03815885d998365c40088a6da6f28ddd9d83786d3d7e486f1f9cc21',
-}
+LIBRARIES = json.loads(Path(__file__).with_name('compatibility.json').read_bytes())['steam_codecs']
 MAX_MANIFEST = 1 << 20
 MAX_PACKAGE = 64 << 20
 
