@@ -238,6 +238,24 @@ def prepare_dependencies(journal,save,release,p):
 PROTON_REPLACED=('proton','files/lib/wine/dxvk/x86_64-windows/d3d11.dll','files/lib/wine/dxvk/x86_64-windows/dxgi.dll',
                  'files/lib/wine/x86_64-windows/mf.dll')
 
+def check_standard_fex(standard, tested):
+    # Select one complete inventory. Never mix components across Steam builds.
+    legacy = tested['standard_fex']
+    expected = legacy
+    if not (standard/'unshare.py').exists() and 'standard_fex_27301661' in tested:
+        expected = tested['standard_fex_27301661']
+        if set(expected) != set(legacy) - {'unshare.py'}:
+            raise RuntimeError('FEX-Emuの検査対象が不足しています。')
+    for name, digest in expected.items():
+        try:
+            if sha(standard/name) == digest:
+                continue
+        except OSError:
+            pass
+        raise RuntimeError('FEX-Emuが確認済み版と異なります（部品='+name+'）。未検証の版へ推測で適用せず停止します。')
+    return expected
+
+
 def preflight():
     p = paths(); errors = []; warnings = []
     if platform.system() != 'Linux' or platform.machine() not in ('aarch64','arm64') or os.geteuid() == 0:
@@ -265,11 +283,10 @@ def preflight():
     if not Path('/usr/share/guestos/fex-mesa/usr/lib/libvulkan.so.1').exists(): errors.append('Frameのx86ゲスト環境がありません。')
     if (KIT/'compatibility.json').is_file():
         tested=json.loads((KIT/'compatibility.json').read_text())
-        for n,h in tested['standard_fex'].items():
-            try:match=sha(p['standard']/n)==h
-            except OSError:match=False
-            if not match:
-                errors.append('FEX-Emuが確認済み版と異なります（部品='+n+'）。未検証の版へ推測で適用せず停止します。');break
+        try:
+            check_standard_fex(p['standard'], tested)
+        except RuntimeError as error:
+            errors.append(str(error))
         # Proton Experimental updates frequently through Steam. The installer only
         # copies it and replaces a few self-contained PE modules, so a newer build
         # is accepted with a warning while the replaced files must still exist.
@@ -314,7 +331,10 @@ def audited_local_candidate(home, require_dfr=False):
 def prepare_runtime(release, p):
     runtime=release/'runtime'; standard=p['standard']; work=release/'work'
     runtime.mkdir(mode=0o700)
+    inventory = check_standard_fex(standard, json.loads((KIT/'compatibility.json').read_text()))
     for n in ('emulator.json','fex-compat-tool','unshare.py','toolmanifest.vdf'):
+        if n == 'unshare.py' and n not in inventory:
+            continue
         shutil.copy2(standard/n,runtime/n)
     for n in ('usr/lib','usr/share'):copy_tree(standard/n,runtime/n,work,'copy-'+n.replace('/','-'))
     packed=KIT/'payload/fex/runtime.tar.xz'

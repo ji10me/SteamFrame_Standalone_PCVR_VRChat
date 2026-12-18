@@ -73,7 +73,10 @@ def main():
  if hash_bytes((a.openvr/'openvr.h').read_bytes())!='1e6ed57199896cc1f7c5484e50fa18955e97be15be690beb28d998c877ead7fd':raise ValueError('OpenVR header changed')
  kit={}
  for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_install.js','prebuilt_fex.py']:kit[n]=(ROOT/'installer'/n).read_bytes()
- kit['LICENSE']=(ROOT/'LICENSE').read_bytes();kit['LICENSE.md']=(ROOT/'LICENSE.md').read_bytes();kit['LICENSE.en.md']=(ROOT/'LICENSE.en.md').read_bytes();kit['compatibility.json']=(a.assets/'compatibility.json').read_bytes()
+ kit['LICENSE']=(ROOT/'LICENSE').read_bytes();kit['LICENSE.md']=(ROOT/'LICENSE.md').read_bytes();kit['LICENSE.en.md']=(ROOT/'LICENSE.en.md').read_bytes()
+ compatibility=json.loads((a.assets/'compatibility.json').read_bytes())
+ compatibility['standard_fex_27301661']=json.loads((ROOT/'installer/fex-27301661.json').read_bytes())
+ kit['compatibility.json']=(json.dumps(compatibility,indent=2)+'\n').encode()
  for n in ['dfr/d3d11.dll','dfr/dxgi.dll','sources/gstreamer-frame-source.tar.xz','sources/wine-mf-source.tar.xz']:kit['payload/'+n]=(a.assets/n).read_bytes()
  if __package__:from .prebuilt_fex import inspect as inspect_fex
  else:from prebuilt_fex import inspect as inspect_fex
