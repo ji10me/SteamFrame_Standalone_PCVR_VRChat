@@ -158,7 +158,7 @@ scripts/release/verify.sh --repo "$REPO" --release-dir dist-a/release "$TAG"
 
 Only runs on a tag are attested; the artifacts of a branch or pull-request run have no attestation, so `verify.sh` stops at step 1 for them. Compare those by hand (step 3).
 
-**3. By hand.** `scripts/release/build-all.sh --out DIR --work DIR` builds everything as CI does, and `python3 scripts/release/compare.py <release dir> DIR` compares the result with a downloaded release (what `verify.sh` does after step 1); `scripts/release/check-pins.sh` re-checks the claims in `pins.txt` about where a pin comes from: `valve=` (the gitlink of Valve's Proton commit), `on=` (the commit is on the named branch or tag of the official repository, e.g. Valve's `experimental_11.0`, GStreamer's `1.22.0`) and `fork-of=` (the fork descends from its official base and changes no submodule).
+**3. By hand.** `scripts/release/build-all.sh --out DIR --work DIR` builds everything as CI does, and `python3 scripts/release/compare.py <release dir> DIR` compares the result with a downloaded release (what `verify.sh` does after step 1); `scripts/release/check-pins.sh` re-checks the claims in `pins.txt` about where a pin comes from: `valve=` (the gitlink of Valve's Proton commit), `on=` (the commit is on the named branch or tag of the official repository, e.g. Valve's `experimental-11.0-20261123b`, GStreamer's `1.22.0`) and `fork-of=` (the fork descends from its official base and changes no submodule).
 Each build script prints and records what it did: `components/*.json` per component, `BUILD.json` for the kit.
 
 ## How the builds are made reproducible

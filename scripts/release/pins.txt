@@ -17,10 +17,10 @@
 image sdk-x86_64-llvm  registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64-llvm@sha256:153f02f1c5243e5f63283219db9e1abd6c923d59257abbbebfa392d673bd21dc  linux/amd64
 image sdk-arm64-llvm   registry.gitlab.steamos.cloud/proton/steamrt4/sdk/arm64-llvm@sha256:3a8199ffdd54c51f47e1b0d059e6fe583745214043f1f8c2e2e18377e72a3776   linux/arm64
 
-# --- Valve's Proton: the commits whose submodule pins the valve= claims below refer to; on= ties them to Valve's own branches -----
+# --- Valve's Proton: the commits whose submodule pins the valve= claims below refer to; on= ties them to Valve's own refs -----
 # experimental_11.0 commit 78669afa (2026-11-25, "experimental-bleeding-edge-11.0-480068-20261123-p50374f-w897287-d9e57fa-v30b0eb") = Proton
-# Experimental 20261123b, the build on the Frame; proton_11.0 at 2026-11-20 (stable). The experimental_11.0 head is one commit later.
-git proton-exp     78669afa5cfcd4c3f18ab9b29db3a9208d7b0718  https://github.com/ValveSoftware/Proton.git  on=refs/heads/experimental_11.0
+# Experimental 20261123b, the build on the Frame; proton_11.0 at 2026-11-20 (stable). The release tag retains the commit across experimental branch rewrites.
+git proton-exp     78669afa5cfcd4c3f18ab9b29db3a9208d7b0718  https://github.com/ValveSoftware/Proton.git  on=refs/tags/experimental-11.0-20261123b
 git proton-stable  e78e12322b45bb31e95420a98d41e9aa13c2c07f  https://github.com/ValveSoftware/Proton.git  on=refs/heads/proton_11.0
 
 # --- Wine (mf.dll): the wine commit of that Proton Experimental build; in-repo patch: patches/wine-mf-audio-rate-resume ---------

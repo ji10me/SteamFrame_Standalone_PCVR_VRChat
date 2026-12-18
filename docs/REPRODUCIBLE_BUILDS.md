@@ -159,7 +159,7 @@ scripts/release/verify.sh --repo "$REPO" --release-dir dist-a/release "$TAG"
 
 attestationが付くのはタグの実行だけです。ブランチやプルリクエストの実行のartifactにはattestationがないため、`verify.sh`は手順1で止まります。それらは手順3で手動で比較してください。
 
-**3. 手で行う場合**。`scripts/release/build-all.sh --out DIR --work DIR`はCIと同じ手順ですべてをビルドし、`python3 scripts/release/compare.py <リリースのディレクトリ> DIR`はその結果をダウンロードしたリリースと比べます（`verify.sh`が手順1の後で行うことです）。`scripts/release/check-pins.sh`は、`pins.txt`にある固定値の出どころの主張を確かめ直します。`valve=`（ValveのProtonコミットのgitlinkと一致すること）、`on=`（そのコミットが、公式リポジトリの指定したブランチまたはタグ、たとえばValveの`experimental_11.0`やGStreamerの`1.22.0`にあること）、`fork-of=`（フォークが公式の基点の子孫で、submoduleを変更していないこと）です。
+**3. 手で行う場合**。`scripts/release/build-all.sh --out DIR --work DIR`はCIと同じ手順ですべてをビルドし、`python3 scripts/release/compare.py <リリースのディレクトリ> DIR`はその結果をダウンロードしたリリースと比べます（`verify.sh`が手順1の後で行うことです）。`scripts/release/check-pins.sh`は、`pins.txt`にある固定値の出どころの主張を確かめ直します。`valve=`（ValveのProtonコミットのgitlinkと一致すること）、`on=`（そのコミットが、公式リポジトリの指定したブランチまたはタグ、たとえばValveの`experimental-11.0-20261123b`やGStreamerの`1.22.0`にあること）、`fork-of=`（フォークが公式の基点の子孫で、submoduleを変更していないこと）です。
 各ビルドスクリプトは、実行内容を表示し、部品ごとの`components/*.json`とキットの`BUILD.json`に記録します。
 
 ## ビルドを再現できるようにしている方法
