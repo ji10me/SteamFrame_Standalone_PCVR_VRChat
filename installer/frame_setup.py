@@ -21,7 +21,7 @@ import time
 sys.dont_write_bytecode = True
 KIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(KIT / 'support'))
-VERSION = 'alpha-dfr-h264-swap-20261111-0.3.7'
+VERSION = 'alpha-dfr-h264-swap-20261218-0.3.8'
 FEX_COMMIT = '6effd2384085818345ec32e6abb4181c7135a9a7'
 RUNTIME = ('FEX', 'FEXBash', 'FEXGetConfig', 'FEXOfflineCompiler', 'FEXServer', 'FEXServerManager', 'FEXpidof')
 DFR_HASHES = {'d3d11.dll': 'a112b719c417c78abe13de88bd6c9be45aac252a9c153ad432740b0a44298db0',

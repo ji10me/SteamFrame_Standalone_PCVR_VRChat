@@ -1,4 +1,4 @@
-# Steam Frame PCVR for VRChat 0.3.7（Windows・アルファ版）
+# Steam Frame PCVR for VRChat 0.3.8（Windows・アルファ版）
 
 リポジトリ: [SteamFrame_Standalone_PCVR_VRChat](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat)。
 0.3.7は、Proton Experimental 11へ対応した版です。更新後のProtonで導入が止まる問題と、VRChatのGCエラーで2段階認証の直後やワールド入室時に止まる問題に対処しました。止まった場合はVRChatを起動し直してください。0.3.6からビルド済みFEXを同梱しています。DFR・動画・音声・補助スワップの実行構成は従来と同じです。

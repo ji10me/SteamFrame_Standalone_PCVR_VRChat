@@ -7,9 +7,9 @@ Windows PCから導入し、プレイ中の描画・処理はFrame内で行い�
 
 本プロジェクトはValveおよびVRChatの公式製品ではなく、両社による承認・提携・支援を受けたものではありません。Steam、Steam Frame、VRChatなどの名称・商標は、それぞれの権利者に帰属します。
 
-**開発：JITOME** · **アルファ版 · 独自部分はMIT** · **現在の配布版：0.3.7-alpha**
+**開発：JITOME** · **アルファ版 · 独自部分はMIT** · **現在の配布版：0.3.8-alpha**
 
-[ダウンロード](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.7-alpha) · [詳しいインストール方法](installer/README.ja.md) · [利用許諾](LICENSE.md)
+[ダウンロード](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.8-alpha) · [詳しいインストール方法](installer/README.ja.md) · [利用許諾](LICENSE.md)
 
 ## できること
 
@@ -30,7 +30,7 @@ Windows PCから導入し、プレイ中の描画・処理はFrame内で行い�
 
 ## インストール
 
-1. [Releases](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.7-alpha)から **配布ZIPを1つ** ダウンロードし、Windowsで「すべて展開」して `FrameSetup.exe` を開きます。ZIPにはインストーラーと2つのライセンス文書が入っています。
+1. [Releases](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.8-alpha)から **配布ZIPを1つ** ダウンロードし、Windowsで「すべて展開」して `FrameSetup.exe` を開きます。ZIPにはインストーラーと2つのライセンス文書が入っています。
 2. Frameで開発者モードを有効にし、「設定 → 開発者 → 新しいホストをペアリング」を開きます。
 3. WindowsでEXEを起動し、利用条件を確認して「インストール」を押します。
 4. Frame側に表示される **`SteamFrame_Standalone_PCVR_VRChat`** の要求を承認します。
