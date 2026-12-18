@@ -39,7 +39,7 @@ caps・形式・poolの検証も追加し、失敗時はエラーへ戻す。
 `lifecycle-errors.patch` は、フルパッチ適用後のソースへ重ねる追加パッチ。
 2026-11-07、本人の適用指示を受け、専用releaseの実機プラグインへ適用した。
 通常Steamからの新しいVRChatで、修正版のinodeと一致するライブラリの読み込みを確認した。
-既配布EXE/ZIPやインストーラー用素材はまだ更新していない。
+配布するpluginは、フルパッチとこの追加パッチの両方を当てて、GitHub Actionsがビルドする（`scripts/release/inner/gstreamer.sh`）。
 
 - drainがfinish/flushの失敗を無視して成功を返す経路を修正する。
   出力タスクの通常終了で使われるEOS/FLUSHINGは従来どおり許容する。

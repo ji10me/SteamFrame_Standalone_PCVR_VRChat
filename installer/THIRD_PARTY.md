@@ -3,47 +3,75 @@
 独自のインストーラーは同梱LICENSEのMITライセンスです。配布時は元作者の名前を含む著作権表示と、ライセンス全文を残してください。
 第三者部品のライセンスが与える利用・複製等の権利を、この独自条件で制限しません。
 
-- **DXVK/DFR**: 確認済みanalytic rendererの`d3d11.dll`・`dxgi.dll`。
-  対応する公開リポジトリのソースsnapshotを埋め込みpayloadへ収録します。
-  上流とFrame向け改変の権利表示・Zlib/MIT等の元ライセンスを保持します。
-  [Frame DFRソース](https://github.com/ji10me/dxvk-steam-frame-dfr)、
-  [参照した上流DFR](https://github.com/ReinaS-64892/dxvk/tree/dfr)。
-- **GStreamer V4L2**: LGPL-2.1-or-laterの1.22.0を基にしたIris向け修正版。
-  変更を含むソースtree全体、修正パッチ、COPYINGをpayloadへ同梱します。圧縮はXZで、展開後のソースは従来と同一です。
-  デバッグ情報を除去した後、読み取り専用の診断用ソースファイル名に限って、ビルドユーザーのホーム接頭辞を同じ長さの汎用パスへ正規化します。
-  全実行セクションのバイト列が不変であることを検査し、proof JSONを同梱します。
-  元の実機SHA256は`ded2618848cda4156407823a877804d7b5fc00af079eb807b97db1d34305dba6`、
-  配布用は`3f6417451f0060f5d573fded651b4fac9c751f0226e45ce6fcb6c958cd6643a6`。
-- **Wine Media Foundation**: LGPL-2.1-or-laterの修正版`mf.dll`。
-  [ValveSoftware/wineの固定ソース](https://github.com/ValveSoftware/wine/tree/7b3ceaf8644bb5d57140903e12897efac69be16a)、
-  MFの再ビルドに必要な実装・ヘッダー・ツール・NLSデータ・import library/static runtimeの対応ソース、適用済みの音声再開修正、変更記録、再ビルドhelper、COPYING.LIBを同梱します。
-  Wine全体の不要な実装を収録せず、MFのみをビルドする構成へ整理しています。元コードの著作権表示は保持します。
-  元の実機SHA256は`df227462d91152062d3857fa01433b8b02d2991c66f057f19278cdbb0177359c`、
-  配布用は`e4c80315b6d1bc9ad80c1ec3a19ec0247d7435082d18a0f8938bd00577c398e0`。
-  GStreamerと同様にデバッグ情報と診断用ソースパスだけを正規化し、実行セクションの不変を検査します。
-  これらの処理は個人パスを配布しないためのもので、ウイルス対策の検出回避のためではありません。
-- **OpenVR**: Valveの公開ヘッダー・元LICENSEを同梱します。Frameの既存native libraryとリンクします。
-- **WindowsアプリのC++ランタイム**: LLVM/LLVM-MinGWの静的ランタイムを使います。
-  Apache-2.0 with LLVM ExceptionsとMinGW-w64/winpthreads等の元のCOPYINGをpayloadの`licenses/`へ保持します。
-- **FEX**: 変更を加えていない[固定ソース](https://github.com/StonkGuy/FEX/tree/6effd2384085818345ec32e6abb4181c7135a9a7)からFrame上で作成したARM64 Runtimeを同梱します。
-  FEX本体の長いコンパイルを初回導入から省きます。OSの共有FEXを上書きせず、専用配置へ展開します。
+## バイナリの作り方・対応ソース・確認方法
+
+同梱するビルド済みバイナリは、`d3d11.dll`・`dxgi.dll`・`mf.dll`・GStreamerのV4L2 plugin・FEXのARM64 Runtimeです。
+これらは、リリースごとに**GitHub Actionsが、固定した上流ソースとこのリポジトリのパッチから、Valveが配布するSteam Runtime SDKコンテナー（ダイジェスト固定）の中でビルド**したものです。
+作者のPCでビルドしたバイナリは含みません。
+
+- **来歴の記録**: 導入パッケージの`payload/BUILD.json`に、各バイナリのSHA-256、元になったソース（リポジトリと完全なコミットID）、
+  適用したこのリポジトリのパッチ、ビルドに使ったコンテナーのダイジェストを記録しています。
+  EXEのビルドは、この記録のSHA-256と実際に収録するバイナリが一致しなければ中止します。
+  Frameでは、導入の前に`MANIFEST.json`で`BUILD.json`を含む全ファイルのSHA-256を検査します。
+- **対応ソース**: 同じリリースに添付された`SteamFrame-PCVR-VRChat-source.tar`です。
+  このリポジトリのgit archive（パッチ・ビルドスクリプト・インストーラー）と、固定した上流ソースtreeの一式を収録します。
+  EXEや導入パッケージにはソースを重複して収録しません。ビルドに使ったパッチだけは、リポジトリでのパスのまま、パッケージの`payload/sources/patches/`にも入っています。
+- **作成元の確認**: リリースのファイルとFrameSetup.exe（配布ZIPの中のファイル）にはGitHubのビルド来歴証明（attestation）が付きます（ワークフローがビルドしたリリースだけです。v0.3.7-alphaなどそれ以前のリリースには付きません）。
+  確認のコマンド（`gh attestation verify`）は、各リリースの説明に記入済みで載っています。
+- **再ビルドして比べる**: `scripts/release/verify.sh --repo <OWNER/REPO> <タグ>`は、来歴証明を確認したうえで、同じ固定コンテナーで再ビルドし、
+  リリースのファイルとバイト単位で比較します（FEXのビルドにはaarch64のホスト、またはqemu上で動かす`SFVR_FEX_EMULATED=1`が必要です）。
+  手順と限界は[再現ビルド検証](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/blob/main/docs/REPRODUCIBLE_BUILDS.md)・
+  [English](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/blob/main/docs/REPRODUCIBLE_BUILDS.en.md)を見てください。
+- **読む範囲**: 上流のソース本体はコミットIDで特定できるため、確認が必要なのは、このリポジトリのパッチ、
+  フォークの公式ベースとの差分（フォークのリポジトリで、`pins.txt`のベースのコミットとの`git diff`）、ワークフローとビルドスクリプトです。
+  ベースが公式のコミットであること、フォークがその子孫でサブモジュールを変えていないことは、`scripts/release/check-pins.sh`が確認します。
+  固定値の一覧は、対応ソースの中の`scripts/release/pins.txt`です。
+
+## 部品ごとの出どころ
+
+- **DXVK/DFR**（`d3d11.dll`・`dxgi.dll`）: Zlib/MIT等のライセンス。
+  [ji10me/dxvk-steam-frame-dfr](https://github.com/ji10me/dxvk-steam-frame-dfr)の固定コミットを、パッチなしでビルドします。
+  このフォークは[doitsujin/dxvk](https://github.com/doitsujin/dxvk)から分かれたものです。
+  参照した上流DFRは[ReinaS-64892/dxvk](https://github.com/ReinaS-64892/dxvk/tree/dfr)です。
+  上流とFrame向け改変の権利表示・元ライセンスを`licenses/`へ保持します。
+- **GStreamer V4L2**（`libgstvideo4linux2.so`）: LGPL-2.1-or-later。
+  [GStreamer 1.22.0](https://github.com/GStreamer/gstreamer/tree/1.22.0)に、このリポジトリの
+  `patches/gstreamer-iris-drain-restart/`の`frame-iris-compat.patch`と`lifecycle-errors.patch`を当ててビルドします。COPYINGを`licenses/`へ保持します。
+- **Wine Media Foundation**（`mf.dll`）: LGPL-2.1-or-later。
+  Proton Experimentalが固定している[ValveSoftware/wine](https://github.com/ValveSoftware/wine)のコミットに、このリポジトリの
+  `patches/wine-mf-audio-rate-resume/rate-resume.patch`を当ててビルドします。COPYING.LIBを`licenses/`へ保持します。
+- **FEX**（`runtime.tar.xz`内のARM64 Runtime）: 上位MIT。FEXCoreと各依存部品には各元ライセンスが適用されます。
+  [StonkGuy/FEX](https://github.com/StonkGuy/FEX)（EAC対応のフォーク）の固定コミットを、パッチなしでGitHub ActionsのARM64ランナーでビルドします。
+  このフォークは[FEX-Emu/FEX](https://github.com/FEX-Emu/FEX)から分かれたものです。
+  OSの共有FEXを上書きせず、専用配置へ展開します。FEX本体の長いコンパイルを初回導入から省きます。
+  アーカイブ内の`PREBUILT.json`に、ソースのコミット・submoduleのコミット・各部品のSHA-256を記録します。個人のPrefixや実機ログは含めません。
   上位MIT・FEXCoreと各依存部品のライセンス原文を`licenses/FEX/`と外側の`THIRD_PARTY_LICENSES.txt`に保持します。
-  `PREBUILT.json`に固定コミット・submoduleコミット・各部品のhashを記録します。個人のPrefixや実機ログは含めません。
-  FEXソース全体はEXE内に含めず、上の固定コミットとsubmoduleから取得できます。再ビルド用ラッパーも同梱します。
   libc・libstdc++などOSの共有ライブラリーは同梱せず、受取人のFrameのものを使います。
+- **OpenVR**: Valveの公開ヘッダー`openvr.h`と元LICENSEを、固定したコミットのファイルのまま同梱します。
+  ビルドはせず、EXEのビルド時にヘッダーのSHA-256を検査します。Frameの既存native libraryとリンクします。
+  [ValveSoftware/openvr](https://github.com/ValveSoftware/openvr)。
+- **WindowsアプリのC++ランタイム**: LLVM/LLVM-MinGWの静的ランタイムを使います。EXEもSteam Runtime SDKコンテナーのllvm-mingwでビルドします。
+  Apache-2.0 with LLVM ExceptionsとMinGW-w64/winpthreads等の元のCOPYINGをpayloadの`licenses/`へ保持します。
 - **Microsoft Win32-OpenSSH**: PC側の通信に使う`ssh.exe`・`ssh-keygen.exe`・`libcrypto.dll`を
   [公式10.4.0.0p1-Preview](https://github.com/PowerShell/Win32-OpenSSH/releases/tag/10.4.0.0p1-Preview)から収録。
-  サービスのインストールやシステムのSSH設定変更はしません。
+  ビルドせず、公式ZIPをSHA-256で検査して使います。サービスのインストールやシステムのSSH設定変更はしません。
   公式ZIPのSHA256は`b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957`。
   EXEから専用配置へ展開する`LICENSE.txt`・`NOTICE.txt`が適用され、OpenSSL等の権利表示も保持します。
 
-上記のWine MF修正版を除くProton全体、Steam、SteamVR、SteamLinuxRuntime、OSのドライバー、VRChat、EAC、ゲームPrefix、
+## Frameで作る小さな部品
+
+導入時に、受取人のFrameで、パッケージの`support/`にあるソース（視線ブリッジ・OpenVR統計・Vulkanの接続用アダプターと検査プログラム）をclangでビルドします。
+これらはGitHub Actionsのバイナリではありません。ソースはそのままパッケージで読めます。
+
+上記の`mf.dll`・`d3d11.dll`・`dxgi.dll`を除くProton全体、Steam、SteamVR、SteamLinuxRuntime、OSのドライバー、VRChat、EAC、ゲームPrefix、
 認証情報、個人registry、ログ、アバター・動画データは配布物に含めません。
 Steam部品は受取人が正規のSteamから取得したものを、その本人のFrame内だけで専用配置へ複製します。
 本人によるログインや各製品の利用条件への同意は、このインストーラーでは代行しません。
 
-ソースの取り出し方: アプリの「利用許諾・ソース」ボタンで、内蔵の許諾とソース入りZIPを取り出せます。
-`FrameSetup.exe`のRCDATA resource 101は通常のZIPです。
-開発用出力の`frame-payload.zip`にも同じ内容があり、manifestで全ファイルのSHA256を照合できます。
+## 利用許諾・来歴の取り出し方
+
+アプリの「利用許諾・来歴」ボタンで、内蔵の許諾と、パッケージ（`frame-payload.zip`）を取り出せます。
+`FrameSetup.exe`のRCDATA resource 101は通常のZIPで、`MANIFEST.json`で全ファイルのSHA256を照合できます。
+リリースに添付される`frame-payload.zip`にも同じ内容があります。
 配布ZIPにはEXE・独自部分の`LICENSE.txt`・外部部品のライセンス全文`THIRD_PARTY_LICENSES.txt`を置きます。
-対応ソースはEXE内にあり、外側のZIPへ重複して収録しません。
+対応ソースは同じリリースの`SteamFrame-PCVR-VRChat-source.tar`にあり、配布ZIPには重複して収録しません。

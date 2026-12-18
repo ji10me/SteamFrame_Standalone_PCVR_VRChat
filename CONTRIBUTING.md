@@ -13,7 +13,10 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 独立したコンパイラーや外部ソースが必要な試験は、環境によりskipされます。
 実機試験とWindows実機のGUI試験は別に扱ってください。
 対応ソースとコンパイル手順は[再ビルド手順](installer/REBUILD.md)を参照してください。
+配布バイナリは、固定した上流ソースからGitHub Actionsがビルドします。`patches/`・`scripts/release/`・`installer/`を変更すると、ブランチやプルリクエストでも同じワークフローが2回ビルドして比較します。
+監査の範囲・リリースの確認方法・リリースの作り方は[監査できるリリースビルド](docs/REPRODUCIBLE_BUILDS.md)を参照してください。
 FEX上流ソースには、このプロジェクトとは別の貢献規約があります。上流の規約を確認してください。
 
 Original project components may be modified, integrated and redistributed under MIT, preserving original-author copyright notices and the full license text. Third-party components retain their own licenses.
 Never commit or redistribute personal prefixes, credentials, private logs, photos or gaze calibration.
+Release binaries are built by GitHub Actions from pinned upstream sources; a change to `patches/`, `scripts/release/` or `installer/` runs the same workflow (two builds, compared) on your branch or pull request. What to audit, how to verify a release and how to cut one: [Auditable release builds](docs/REPRODUCIBLE_BUILDS.en.md).
