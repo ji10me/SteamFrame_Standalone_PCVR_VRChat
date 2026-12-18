@@ -103,7 +103,7 @@ def check_private_markers(kit):
 def assemble_kit(assets,openvr,toolchain,build_record,root=ROOT):
  """All files of the kit except MANIFEST.json. Refuses unless the build record describes exactly the embedded binaries."""
  kit={}
- for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_install.js','prebuilt_fex.py']:kit[n]=(root/'installer'/n).read_bytes()
+ for n in ['frame_setup.py','launch.py','session.py','dependencies.py','platform_setup.py','swap_setup.py','steam_install.js','prebuilt_fex.py','steam_codecs.py']:kit[n]=(root/'installer'/n).read_bytes()
  for n in ['LICENSE','LICENSE.md','LICENSE.en.md']:kit[n]=(root/n).read_bytes()
  compatibility=json.loads((root/'installer/compatibility.json').read_bytes())
  compatibility['standard_fex_27301661']=json.loads((root/'installer/fex-27301661.json').read_bytes())
