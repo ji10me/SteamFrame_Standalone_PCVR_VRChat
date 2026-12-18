@@ -41,11 +41,12 @@ static void check(const dxvk::GazeMapRequest &r) {
 }
 int main() {
     std::mt19937 random(64892);
+    auto dimension = [&](unsigned limit) { return 1u + static_cast<unsigned>(random() % limit); };
     std::uniform_real_distribution<float> gaze(-.2f,1.2f);
     for (unsigned i=0;i<1800;i++) {
         dxvk::GazeMapRequest r;
-        r.shape={1+random()%240,1+random()%180,1+random()%2,97,1};
-        r.texel={1+random()%16,1+random()%16};
+        r.shape={dimension(240),dimension(180),dimension(2),97,1};
+        r.texel={dimension(16),dimension(16)};
         r.fx={gaze(random),gaze(random)};r.fy={gaze(random),gaze(random)};
         r.coarse=random()%12;r.r1=gaze(random);r.r2=gaze(random);
         if(i%3) {r.fullArea=float(random()%101);r.midArea=float(random()%101);}
