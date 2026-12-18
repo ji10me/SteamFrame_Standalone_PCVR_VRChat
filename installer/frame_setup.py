@@ -21,7 +21,7 @@ import time
 sys.dont_write_bytecode = True
 KIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(KIT / 'support'))
-VERSION = 'alpha-dfr-h264-swap-20261218-0.3.8'
+VERSION = 'alpha-dfr-h264-swap-20261218-0.3.9'
 RUNTIME = ('FEX', 'FEXBash', 'FEXGetConfig', 'FEXOfflineCompiler', 'FEXServer', 'FEXServerManager', 'FEXpidof')
 DFR_FILES = ('d3d11.dll', 'dxgi.dll')
 INSTALL_TEMPERATURE_LIMIT = 95

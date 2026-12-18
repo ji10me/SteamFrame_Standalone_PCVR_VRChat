@@ -89,7 +89,7 @@ def patch_files(record,root=ROOT):
 
 def make_manifest(kit):
  """MANIFEST.json of the kit (kit: name -> bytes, without MANIFEST.json): the SHA-256 of every file, which frame_setup.verify_kit checks on the Frame."""
- return {'format':MANIFEST_FORMAT,'version':'alpha-dfr-h264-swap-20261218-0.3.8','files':{n:hash_bytes(data) for n,data in sorted(kit.items())},
+ return {'format':MANIFEST_FORMAT,'version':'alpha-dfr-h264-swap-20261218-0.3.9','files':{n:hash_bytes(data) for n,data in sorted(kit.items())},
          'optional_swap':{'bytes':8*1024**3,'priority':10,'requires_recipient_admin_authentication':True,'persistent':False},
          'contains_game_or_prefix':False,'experimental_upscale_included':False,'third_party_original_licenses_preserved':True}
 
@@ -151,8 +151,8 @@ def main():
    path=a.output/'openssh'/name;put(path,z.read('OpenSSH-Win64/'+name));rc+=str(resource)+' RCDATA "'+str(path.resolve())+'"\n'
   ssh_license,ssh_notice=z.read('OpenSSH-Win64/LICENSE.txt'),z.read('OpenSSH-Win64/NOTICE.txt')
  rc+='''1 VERSIONINFO
-FILEVERSION 0,3,8,0
-PRODUCTVERSION 0,3,8,0
+FILEVERSION 0,3,9,0
+PRODUCTVERSION 0,3,9,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS 0x40004L
@@ -165,7 +165,7 @@ BEGIN
    VALUE "CompanyName", "JITOME"
    VALUE "FileDescription", "Steam Frame PCVR for VRChat alpha setup"
    VALUE "ProductName", "Steam Frame PCVR for VRChat"
-   VALUE "ProductVersion", "0.3.8-alpha"
+   VALUE "ProductVersion", "0.3.9-alpha"
   END
  END
  BLOCK "VarFileInfo"
