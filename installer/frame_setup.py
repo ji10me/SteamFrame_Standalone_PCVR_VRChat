@@ -25,6 +25,14 @@ VERSION = 'alpha-dfr-h264-swap-20261218-0.3.8'
 RUNTIME = ('FEX', 'FEXBash', 'FEXGetConfig', 'FEXOfflineCompiler', 'FEXServer', 'FEXServerManager', 'FEXpidof')
 DFR_FILES = ('d3d11.dll', 'dxgi.dll')
 INSTALL_TEMPERATURE_LIMIT = 95
+# Frame CPU cores spike from ~65 to 95℃+ for under 0.2 s even at idle, and the kernel's own
+# CPU trips are 110-115℃, so the hard stop needs the limit held, not one sample.
+INSTALL_TEMPERATURE_SECONDS = 3
+PAUSE_TEMPERATURE = 92
+PAUSE_SECONDS = 1
+RESUME_TEMPERATURE = 85
+COOLING_BUDGET = 900
+MF_HASH = 'e4c80315b6d1bc9ad80c1ec3a19ec0247d7435082d18a0f8938bd00577c398e0'
 
 def sha(path):
     h = hashlib.sha256()
@@ -90,52 +98,98 @@ def set_options_checked(old, new, get=None, put=None):
     if get() != old: raise RuntimeError('起動設定が別の操作で変更されました。上書きせず停止します。')
     put(new)
 
-def sensors():
-    values = [int(p.read_text())/1000 for p in Path('/sys/class/thermal').glob('thermal_zone*/temp')]
-    if not values or not all(-20 < v < 150 for v in values): raise RuntimeError('温度センサーを確認できません。')
-    mem = next(int(l.split()[1])*1024 for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:'))
-    return max(values), mem
+def sensors(root=Path('/sys/class/thermal')):
+    """Hottest CPU/GPU zone and available RAM.
 
-def resource_error(temp, mem, free, elapsed, timeout, label, *, startup=False):
-    """Only numeric installation diagnostics; no account data or raw logs."""
+    Only cpu*/gpu* zones, as in tools/guard_frame_thermals.py: they lead every load on the
+    Frame, while the PMIC, modem, camera and other zones stay cooler."""
+    values=[]
+    for zone in root.glob('thermal_zone*'):
+        name=(zone/'type').read_text().strip()
+        if name.startswith(('cpu','gpu')):values.append((int((zone/'temp').read_text())/1000,name))
+    if not values or not all(-20 < v < 150 for v,_ in values): raise RuntimeError('温度センサーを確認できません。')
+    mem = next(int(l.split()[1])*1024 for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:'))
+    temp,zone=max(values)
+    return temp, mem, zone
+
+def resource_error(temp, mem, free, elapsed, timeout, label, *, startup=False, hot_for=INSTALL_TEMPERATURE_SECONDS, zone=None):
+    """Only numeric installation diagnostics; no account data or raw logs.
+
+    hot_for is how long the temperature has stayed at or above the limit."""
     ram_limit = (2 if startup else 1)*1024**3
-    reason = ('温度上限'+str(INSTALL_TEMPERATURE_LIMIT)+'℃' if temp >= INSTALL_TEMPERATURE_LIMIT else
+    hot = temp >= INSTALL_TEMPERATURE_LIMIT and hot_for >= INSTALL_TEMPERATURE_SECONDS
+    reason = ('温度上限'+str(INSTALL_TEMPERATURE_LIMIT)+'℃（'+str(INSTALL_TEMPERATURE_SECONDS)+'秒継続）' if hot else
               '空きRAM不足（必要量'+str(ram_limit//1024**3)+'GiB）' if mem < ram_limit else
               '空き容量不足（必要量512MiB）' if free < 512*1024**2 else
               '作業時間の上限' if elapsed > timeout else None)
     if reason is None:return None
-    advice = ('Frameを通気のよい場所で休ませてから再実行してください。' if temp >= INSTALL_TEMPERATURE_LIMIT else
+    advice = ('Frameを通気のよい場所で休ませてから再実行してください。' if hot else
               'VRChatや他のアプリを終了してから再実行してください。' if mem < ram_limit else
               'Frameのストレージ空き容量を増やしてから再実行してください。' if free < 512*1024**2 else
               '通信状態とFrame内の導入ログを確認してください。')
-    return (label+'を停止: '+reason+'。温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+
+    return (label+'を停止: '+reason+'。温度='+format(temp,'.1f')+'℃'+('（'+zone+'）' if zone else '')+'、空きRAM='+format(mem/1024**3,'.2f')+
             'GiB、空き容量='+format(free/1024**3,'.2f')+'GiB、作業時間='+str(int(elapsed))+'秒。'+advice+
             ' 共有Steam部品と起動設定は上書きしません。')
 
 def run(command, folder, label, env=None, timeout=3600):
-    """Keep compiler output on the recipient, bound process group and resources."""
-    temp, mem = sensors()
-    error = resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True)
+    """Keep compiler output on the recipient, bound process group and resources.
+
+    Heat pauses only our own process group, never Steam or the game: a hot start waits,
+    92℃ held for a second pauses the step until 85℃, and only 95℃ held for 3 s stops it."""
+    temp, mem, zone = sensors()
+    error = resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True,hot_for=0,zone=zone)
     if error:raise RuntimeError(error)
-    # This supervises only our own build process group, never Steam or the game.
+    cooling_total=0.0;hot_since=None
+    if temp>=PAUSE_TEMPERATURE:
+        emit('cooling',label+'の開始前に温度調整を待っています（'+format(temp,'.1f')+'℃、'+zone+'）。'+format(RESUME_TEMPERATURE,'g')+'℃以下で開始します。電力モード・クロックは変更しません。')
+        while temp>RESUME_TEMPERATURE:
+            if cooling_total>=COOLING_BUDGET:raise RuntimeError(label+'の開始前の温度調整が15分以内に完了しません。Frameを通気のよい場所で休ませて再実行してください。')
+            time.sleep(1);cooling_total+=1
+            temp,mem,zone=sensors()
+            hot_since=(cooling_total if hot_since is None else hot_since) if temp>=INSTALL_TEMPERATURE_LIMIT else None
+            error=resource_error(temp,mem,shutil.disk_usage(folder).free,0,timeout,label,startup=True,
+                                 hot_for=0 if hot_since is None else cooling_total-hot_since,zone=zone)
+            if error:raise RuntimeError(error)
+    before_start_cooling=cooling_total
     with (folder/(label+'.log')).open('x') as log:
         child = subprocess.Popen(list(map(str, command)), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                  env=env, start_new_session=True)
-        started = time.monotonic();notice=started+20
+        started = time.monotonic();notice=started+20;paused_at=hot_since=warm_since=None;pauses=0
         try:
             while child.poll() is None:
-                temp, mem = sensors()
+                temp, mem, zone = sensors()
                 now=time.monotonic()
-                error=resource_error(temp,mem,shutil.disk_usage(folder).free,now-started,timeout,label)
+                hot_since=(now if hot_since is None else hot_since) if temp>=INSTALL_TEMPERATURE_LIMIT else None
+                warm_since=(now if warm_since is None else warm_since) if temp>=PAUSE_TEMPERATURE else None
+                paused_seconds=now-paused_at if paused_at is not None else 0
+                elapsed=now-started-(cooling_total-before_start_cooling+paused_seconds)
+                error=resource_error(temp,mem,shutil.disk_usage(folder).free,max(0,elapsed),timeout,label,
+                                     hot_for=0 if hot_since is None else now-hot_since,zone=zone)
                 if error:raise RuntimeError(error)
+                # Under full load a core reaches 92℃ within about a second and cools to 85℃ just
+                # as fast once stopped, so this cycles; only the first pause and resume are announced.
+                if paused_at is None and warm_since is not None and now-warm_since>=PAUSE_SECONDS:
+                    with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGSTOP)
+                    paused_at=now;pauses+=1
+                    if pauses==1:emit('cooling','温度'+format(temp,'.1f')+'℃（'+zone+'）のため'+label+'だけを一時停止しました。'+format(RESUME_TEMPERATURE,'g')+'℃以下で自動再開します。')
+                elif paused_at is not None and temp<=RESUME_TEMPERATURE:
+                    with contextlib.suppress(ProcessLookupError):os.killpg(child.pid,signal.SIGCONT)
+                    cooling_total+=now-paused_at;paused_at=None
+                    if pauses==1:emit(label,'温度'+format(temp,'.1f')+'℃を確認し、'+label+'を再開しました。')
+                if cooling_total+(now-paused_at if paused_at is not None else 0)>=COOLING_BUDGET:
+                    raise RuntimeError(label+'の温度調整が合計15分に達しました。Frameを通気のよい場所で休ませて再実行してください。')
                 if now>=notice:
-                    emit('working','専用環境の作成を続けています。 温度='+format(temp,'.1f')+'℃、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
+                    message=('温度調整を待っています。' if paused_at is not None else '専用環境の作成を続けています。')
+                    if pauses:message+=' 温度調整の一時停止='+str(pauses)+'回、合計'+str(int(cooling_total+(now-paused_at if paused_at is not None else 0)))+'秒。'
+                    emit('working',message+' 温度='+format(temp,'.1f')+'℃（'+zone+'）、空きRAM='+format(mem/1024**3,'.2f')+'GiB。接続を維持してください。')
                     notice=now+20
                 time.sleep(.2)
             if child.returncode: raise RuntimeError(label+'に失敗しました。Frame内の導入ログを確認してください。')
         finally:
             if child.poll() is None:
                 with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGTERM)
+                if paused_at is not None:
+                    with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGCONT)
                 try: child.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     with contextlib.suppress(ProcessLookupError):os.killpg(child.pid, signal.SIGKILL)
