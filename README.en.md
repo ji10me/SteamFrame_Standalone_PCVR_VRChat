@@ -7,9 +7,9 @@ Install it from a Windows PC; rendering and gameplay run on Frame. A separate re
 
 This is an unofficial project and is not endorsed by, affiliated with, or sponsored by Valve or VRChat. Steam, Steam Frame, VRChat, and other names and trademarks belong to their respective owners.
 
-**Developed by JITOME** · **Experimental alpha · MIT for original components** · **Current release: 0.3.8-alpha**
+**Developed by JITOME** · **Experimental alpha · MIT for original components** · **Current release: 0.3.9-alpha**
 
-[Download](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.8-alpha) · [Detailed installation guide (Japanese)](installer/README.ja.md) · [License](LICENSE.en.md)
+[Download](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.9-alpha) · [Detailed installation guide (Japanese)](installer/README.ja.md) · [License](LICENSE.en.md)
 
 ## Features
 
@@ -30,7 +30,7 @@ This is an unofficial project and is not endorsed by, affiliated with, or sponso
 
 ## Installation
 
-1. Download the **single distribution ZIP** from [Releases](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.8-alpha), use **Extract All** on Windows, and open `FrameSetup.exe`. The ZIP contains the installer and two license documents.
+1. Download the **single distribution ZIP** from [Releases](https://github.com/ji10me/SteamFrame_Standalone_PCVR_VRChat/releases/tag/v0.3.9-alpha), use **Extract All** on Windows, and open `FrameSetup.exe`. The ZIP contains the installer and two license documents.
 2. On Frame, enable Developer Mode and open **Settings → Developer → Pair New Host**. Menu wording may vary by language.
 3. Run the EXE on Windows, read the license terms, accept them, and click **Install (インストール)**. The installer interface is currently in Japanese.
 4. Approve the **`SteamFrame_Standalone_PCVR_VRChat`** request on Frame.
@@ -41,7 +41,7 @@ If the Android version of VRChat is detected, the installer asks before removing
 Previously created pairing keys may still display the old name.
 
 Checking a download: the files of a release built by the release workflow (`.github/workflows/release.yml`) carry GitHub build-provenance attestations, checked with `gh attestation verify`; see [Auditable release builds](docs/REPRODUCIBLE_BUILDS.en.md).
-v0.3.7-alpha, which this page links to, and older releases were not built by the workflow and have no attestation.
+v0.3.8-alpha and earlier releases have no build-provenance attestations.
 
 See the [detailed guide (Japanese)](installer/README.ja.md) for troubleshooting and compatibility-tool requirements.
 To install from a Linux PC over SSH instead, see [Setup from a Linux PC](docs/LINUX_INSTALL.en.md) (partly unverified).
